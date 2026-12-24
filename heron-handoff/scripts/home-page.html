@@ -28,73 +28,65 @@
       transform-origin: 0 0;
       will-change: transform;
     }
-    .frame-card {
+    .frame-item {
       position: absolute;
-      display: flex; flex-direction: column;
-      border-radius: 12px;
-      background: #1a1f2e;
-      border: 1px solid rgba(255,255,255,.08);
-      box-shadow: 0 8px 24px rgba(0,0,0,.28);
-      overflow: hidden;
+      background: #ffffff;
+      box-shadow: 0 8px 28px rgba(0,0,0,.32);
       cursor: pointer;
       user-select: none;
       outline: none;
-      transition: border-color .16s ease, box-shadow .16s ease;
+      transition: outline-color .12s ease, box-shadow .12s ease;
     }
-    .frame-card:hover, .frame-card:focus-visible {
-      border-color: rgba(91,157,255,.7);
-      box-shadow: 0 14px 36px rgba(0,0,0,.42), 0 0 0 2px rgba(91,157,255,.16);
-    }
-    .frame-card.selected {
-      border-color: #5b9dff;
-      box-shadow: 0 14px 36px rgba(0,0,0,.42), 0 0 0 3px rgba(91,157,255,.22);
-    }
-    .card-preview {
-      position: relative;
-      display: flex; align-items: center; justify-content: center;
-      background: #10141f;
-      border-bottom: 1px solid rgba(255,255,255,.06);
-      overflow: hidden;
-    }
-    .card-preview img {
+    .frame-item img {
       display: block;
-      max-width: 100%; max-height: 100%;
-      width: auto; height: auto;
+      width: 100%; height: 100%;
       object-fit: contain;
       pointer-events: none;
       -webkit-user-drag: none;
     }
-    .card-preview.missing::after {
-      content: "图片未找到";
-      color: #5f6b85; font-size: 12px;
-    }
-    .open-badge {
-      position: absolute; right: 10px; bottom: 10px;
-      padding: 4px 10px; border-radius: 999px;
-      background: rgba(47, 125, 246, .94);
-      color: #fff; font-size: 11px; line-height: 1.4; white-space: nowrap;
-      opacity: 0; transform: translateY(4px);
-      transition: opacity .16s ease, transform .16s ease;
-      pointer-events: none;
-    }
-    .frame-card:hover .open-badge, .frame-card.selected .open-badge {
-      opacity: 1; transform: translateY(0);
-    }
-    .card-meta {
-      height: 62px; padding: 10px 13px;
-      display: flex; flex-direction: column; justify-content: center;
+    .frame-item.missing {
       background: #1a1f2e;
     }
-    .card-title {
-      font-size: 13px; font-weight: 600; line-height: 18px;
-      color: #eef1f7;
-      overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+    .frame-item.missing::after {
+      content: "图片未找到";
+      position: absolute; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      color: #8a94aa; font-size: 12px;
     }
-    .card-sub {
-      margin-top: 4px;
-      font-size: 11px; line-height: 16px;
-      color: #8a94aa;
-      overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+    .frame-label {
+      position: absolute;
+      left: 0;
+      bottom: 100%;
+      margin-bottom: var(--label-gap, 8px);
+      transform: scale(var(--inv-zoom, 1));
+      transform-origin: left bottom;
+      color: #aeb6c8;
+      font-size: 12px;
+      font-weight: 500;
+      line-height: 16px;
+      max-width: 240px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      cursor: pointer;
+      text-shadow: 0 1px 2px rgba(0,0,0,.55);
+      transition: color .12s ease;
+    }
+    .frame-item:hover, .frame-item:focus-visible {
+      z-index: 2;
+      outline: var(--line-width, 1px) solid rgba(91,157,255,.85);
+      box-shadow: 0 12px 34px rgba(0,0,0,.42);
+    }
+    .frame-item:hover .frame-label, .frame-item:focus-visible .frame-label {
+      color: #e6ecf8;
+    }
+    .frame-item.selected {
+      z-index: 2;
+      outline: var(--line-width-2, 2px) solid #5b9dff;
+      box-shadow: 0 16px 40px rgba(0,0,0,.46);
+    }
+    .frame-item.selected .frame-label {
+      color: #7db1ff;
     }
     .topbar {
       position: fixed; top: 0; left: 0; right: 0; height: 56px;
@@ -254,10 +246,10 @@
       var statsEl = document.getElementById('stats');
       var zoomValueEl = document.getElementById('zoom-value');
 
-      var PREVIEW_H = 240;
-      var META_H = 62;
-      var GAP_X = 64;
-      var GAP_Y = 74;
+      var GAP_X = 140;
+      var GAP_Y = 220;
+      var MIN_ZOOM = 0.02;
+      var MAX_ZOOM = 4;
 
       var state = {
         view: {x: 0, y: 0, k: 1},
@@ -329,29 +321,30 @@
 
       function measureRows(rows) {
         var totalW = 0;
-        rows.forEach(function (r) {
+        var totalH = 0;
+        rows.forEach(function (r, rowIndex) {
           var width = 0;
+          var rowHeight = 0;
           r.forEach(function (item, i) {
             width += item._w + (i ? GAP_X : 0);
+            if (item._h > rowHeight) rowHeight = item._h;
           });
           if (width > totalW) totalW = width;
+          totalH += rowHeight + (rowIndex ? GAP_Y : 0);
         });
-        var cardHeight = PREVIEW_H + META_H;
-        var height = rows.length
-          ? rows.length * cardHeight + (rows.length - 1) * GAP_Y
-          : 0;
-        return {totalW: totalW, totalH: height};
+        return {totalW: totalW, totalH: totalH};
       }
 
       function layout(items, availW, availH) {
+        // 每个画板直接使用设计稿中的真实宽高，主画布整体缩放但不改变比例与相对大小。
         items.forEach(function (item) {
-          var ratio = item.width > 0 && item.height > 0 ? item.width / item.height : 1.5;
-          item._w = Math.round(clamp(PREVIEW_H * ratio, 150, 450));
+          item._w = Math.max(1, Math.round(Number(item.width) || 1));
+          item._h = Math.max(1, Math.round(Number(item.height) || 1));
         });
         if (!items.length) return {items: items, bounds: null};
 
         // Try several row widths and pick the arrangement that fills the
-        // viewport best (roughly balanced rows instead of one lonely card).
+        // viewport best (roughly balanced rows instead of one lonely frame).
         var totalItemWidth = 0;
         var maxItemWidth = 0;
         items.forEach(function (item, i) {
@@ -373,7 +366,7 @@
           var candidateRows = packRows(items, capacity);
           var size = measureRows(candidateRows);
           var scale = Math.min(safeW / size.totalW, safeH / size.totalH, 1);
-          // Prefer larger cards; break ties by fewer rows.
+          // Prefer larger frames; break ties by fewer rows.
           var score = scale - candidateRows.length * 0.0001;
           if (!best || score > best.score) {
             best = {rows: candidateRows, size: size, score: score};
@@ -385,8 +378,10 @@
         var y = 0;
         rows.forEach(function (r) {
           var rw = 0;
+          var rowHeight = 0;
           r.forEach(function (item, i) {
             rw += item._w + (i ? GAP_X : 0);
+            if (item._h > rowHeight) rowHeight = item._h;
           });
           var x = (totalW - rw) / 2;
           r.forEach(function (item) {
@@ -394,7 +389,7 @@
             item.y = Math.round(y);
             x += item._w + GAP_X;
           });
-          y += PREVIEW_H + META_H + GAP_Y;
+          y += rowHeight + GAP_Y;
         });
 
         return {
@@ -410,7 +405,14 @@
 
       function applyView() {
         var v = state.view;
+        var inv = 1 / v.k;
         world.style.transform = 'translate(' + v.x + 'px, ' + v.y + 'px) scale(' + v.k + ')';
+        // Keep frame labels and selection outlines at a constant on-screen size,
+        // like Figma's canvas labels do at different zoom levels.
+        world.style.setProperty('--inv-zoom', String(inv));
+        world.style.setProperty('--line-width', inv + 'px');
+        world.style.setProperty('--line-width-2', (2 * inv) + 'px');
+        world.style.setProperty('--label-gap', (6 * inv) + 'px');
         viewport.style.backgroundSize = (28 * v.k) + 'px ' + (28 * v.k) + 'px';
         viewport.style.backgroundPosition = v.x + 'px ' + v.y + 'px';
         zoomValueEl.textContent = Math.round(v.k * 100) + '%';
@@ -421,7 +423,7 @@
         var cx = clientX - rect.left;
         var cy = clientY - rect.top;
         var v = state.view;
-        var nextK = clamp(v.k * factor, 0.08, 4);
+        var nextK = clamp(v.k * factor, MIN_ZOOM, MAX_ZOOM);
         var ratio = nextK / v.k;
         v.x = cx - (cx - v.x) * ratio;
         v.y = cy - (cy - v.y) * ratio;
@@ -446,7 +448,7 @@
         var availH = Math.max(160, vh - padTop - padBottom);
         var bw = Math.max(1, bounds.maxX - bounds.minX);
         var bh = Math.max(1, bounds.maxY - bounds.minY);
-        var k = clamp(Math.min(availW / bw, availH / bh), 0.08, 1);
+        var k = clamp(Math.min(availW / bw, availH / bh), MIN_ZOOM, 1);
         state.view.k = k;
         state.view.x = padLeft + (availW - bw * k) / 2 - bounds.minX * k;
         state.view.y = padTop + (availH - bh * k) / 2 - bounds.minY * k;
@@ -480,21 +482,23 @@
         }
       }
 
-      function createCard(item) {
-        var card = document.createElement('div');
-        card.className = 'frame-card';
-        card.tabIndex = 0;
-        card.dataset.href = item.href;
-        card.style.left = item.x + 'px';
-        card.style.top = item.y + 'px';
-        card.style.width = item._w + 'px';
-        card.setAttribute('role', 'button');
-        card.setAttribute('aria-label', '双击打开画板 ' + item.name);
-        card.title = '双击查看详细标注';
+      function createFrame(item) {
+        var el = document.createElement('div');
+        el.className = 'frame-item';
+        el.tabIndex = 0;
+        el.dataset.href = item.href;
+        el.style.left = item.x + 'px';
+        el.style.top = item.y + 'px';
+        el.style.width = item._w + 'px';
+        el.style.height = item._h + 'px';
+        el.setAttribute('role', 'button');
+        el.setAttribute('aria-label', '双击打开画板 ' + item.name);
+        el.title = item.name + '\n' + item.projectName + ' · ' + item.pageName + '\n双击查看详细标注';
 
-        var preview = document.createElement('div');
-        preview.className = 'card-preview';
-        preview.style.height = PREVIEW_H + 'px';
+        var label = document.createElement('div');
+        label.className = 'frame-label';
+        label.textContent = item.name;
+        el.appendChild(label);
 
         var img = document.createElement('img');
         img.src = item.image;
@@ -502,30 +506,11 @@
         img.draggable = false;
         img.loading = 'lazy';
         img.addEventListener('error', function () {
-          preview.classList.add('missing');
+          el.classList.add('missing');
           if (img.parentNode) img.parentNode.removeChild(img);
         });
-        preview.appendChild(img);
-
-        var badge = document.createElement('span');
-        badge.className = 'open-badge';
-        badge.textContent = '双击查看标注';
-        preview.appendChild(badge);
-
-        var meta = document.createElement('div');
-        meta.className = 'card-meta';
-        var title = document.createElement('div');
-        title.className = 'card-title';
-        title.textContent = item.name;
-        var sub = document.createElement('div');
-        sub.className = 'card-sub';
-        sub.textContent = item.projectName + ' · ' + item.pageName;
-        meta.appendChild(title);
-        meta.appendChild(sub);
-
-        card.appendChild(preview);
-        card.appendChild(meta);
-        return card;
+        el.appendChild(img);
+        return el;
       }
 
       function render(shouldFit) {
@@ -537,7 +522,7 @@
         world.innerHTML = '';
         var fragment = document.createDocumentFragment();
         laidOut.items.forEach(function (item) {
-          fragment.appendChild(createCard(item));
+          fragment.appendChild(createFrame(item));
         });
         world.appendChild(fragment);
         updateEmptyState(visible.length);
@@ -602,31 +587,31 @@
         zoomAt(e.clientX, e.clientY, factor);
       }, {passive: false});
 
-      function selectCard(card) {
-        var selected = world.querySelector('.frame-card.selected');
+      function selectFrame(frame) {
+        var selected = world.querySelector('.frame-item.selected');
         if (selected) selected.classList.remove('selected');
-        if (card) card.classList.add('selected');
+        if (frame) frame.classList.add('selected');
       }
 
       world.addEventListener('click', function (e) {
         if (Date.now() < suppressClickUntil) return;
-        selectCard(e.target.closest ? e.target.closest('.frame-card') : null);
+        selectFrame(e.target.closest ? e.target.closest('.frame-item') : null);
       });
 
       world.addEventListener('dblclick', function (e) {
         if (Date.now() < suppressClickUntil) return;
-        var card = e.target.closest ? e.target.closest('.frame-card') : null;
-        if (card && card.dataset.href) {
-          window.location.href = card.dataset.href;
+        var frame = e.target.closest ? e.target.closest('.frame-item') : null;
+        if (frame && frame.dataset.href) {
+          window.location.href = frame.dataset.href;
         }
       });
 
       world.addEventListener('keydown', function (e) {
         if (e.key !== 'Enter' && e.key !== ' ') return;
-        var card = e.target.closest ? e.target.closest('.frame-card') : null;
-        if (!card || !card.dataset.href) return;
+        var frame = e.target.closest ? e.target.closest('.frame-item') : null;
+        if (!frame || !frame.dataset.href) return;
         e.preventDefault();
-        window.location.href = card.dataset.href;
+        window.location.href = frame.dataset.href;
       });
 
       document.getElementById('zoom-in').addEventListener('click', function () {
