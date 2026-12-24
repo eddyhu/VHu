@@ -1,0 +1,35 @@
+{
+  "compilerOptions": {
+    "target": "es6",
+    "lib": ["es2017", "dom"],
+    "outDir": "dist",
+    "jsx": "react",
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "experimentalDecorators": true,
+    "removeComments": true,
+    "noImplicitAny": false,
+    "skipLibCheck": true,
+    "moduleResolution": "node",
+    "resolveJsonModule": true,
+    "allowSyntheticDefaultImports": true,
+    "baseUrl": "src",
+    "paths": {
+      "@app/*": ["app/*"],
+      "@components/*": ["app/components/*"],
+      "@pages/*": ["app/pages/*"],
+      "@assets/*": ["app/assets/*"],
+      "@lang/*": ["app/lang/*"],
+      "@utils/*": ["utils/*"],
+    }
+  },
+  "include": [
+    "src/**/*",
+    "typings.d.ts",
+    "node_modules/@types/**/*",
+    "node_modules/@mastergo/plugin-typings/**/*"
+  ],
+  "exclude": [
+    "ExportSettings/*"
+  ]
+}

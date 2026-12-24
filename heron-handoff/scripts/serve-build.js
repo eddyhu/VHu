@@ -1,0 +1,468 @@
+#!/usr/bin/env node
+/**
+ * Heron Handoff server.
+ *
+ * Serves:
+ *   - GET  /                       project list (website home)
+ *   - GET  /viewer/                original viewer entry / demo
+ *   - GET  /p/:id/                 a project's handoff viewer page (data injected)
+ *   - GET  /p/:id/data/*           project exported images
+ *   - GET  /p/:id/static/*         viewer build assets
+ *   - API used by the MasterGo plugin:
+ *       GET  /api/projects
+ *       POST /api/projects                    { name } -> { id, url }
+ *       PUT  /api/projects/:id/file           project JSON payload
+ *       PUT  /api/projects/:id/asset?path=... raw image bytes
+ *       POST /api/projects/:id/finish         -> { id, url }
+ *
+ * Projects are persisted on disk under DATA_DIR (default: ./storage).
+ *
+ * Usage:
+ *   PORT=5001 npm run serve
+ *   DATA_DIR=/var/lib/heron-handoff HOST=0.0.0.0 PORT=8080 node scripts/serve-build.js
+ */
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const PORT = Number(process.env.PORT) || 5001;
+const HOST = process.env.HOST || '0.0.0.0';
+const ROOT_DIR = path.resolve(__dirname, '..');
+const BUILD_DIR = path.resolve(ROOT_DIR, process.env.BUILD_DIR || 'build');
+const DATA_DIR = path.resolve(ROOT_DIR, process.env.DATA_DIR || 'storage');
+const PROJECTS_DIR = path.join(DATA_DIR, 'projects');
+const HOME_PAGE_PATH = path.join(ROOT_DIR, 'scripts', 'home-page.html');
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.ico': 'image/x-icon',
+  '.webp': 'image/webp',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf',
+  '.md': 'text/markdown; charset=utf-8',
+  '.map': 'application/json; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8'
+};
+
+const MAX_JSON_BODY = 200 * 1024 * 1024; // 200MB, fileData JSON is text only
+
+if (!fs.existsSync(BUILD_DIR)) {
+  console.error(`Build directory not found: ${BUILD_DIR}\nRun "npm run build" first.`);
+  process.exit(1);
+}
+fs.mkdirSync(PROJECTS_DIR, {recursive: true});
+
+const escapeHtml = value =>
+  String(value == null ? '' : value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+const jsonStringForScript = value => JSON.stringify(value).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+
+const sendJson = (res, status, data) => {
+  const body = JSON.stringify(data);
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Content-Length': Buffer.byteLength(body),
+    'Cache-Control': 'no-store'
+  });
+  res.end(body);
+};
+
+const sendText = (res, status, text, contentType = 'text/plain; charset=utf-8') => {
+  res.writeHead(status, {'Content-Type': contentType, 'Cache-Control': 'no-store'});
+  res.end(text);
+};
+
+const safeProjectId = id => typeof id === 'string' && /^[A-Za-z0-9_-]+$/.test(id);
+const getProjectDir = id => path.join(PROJECTS_DIR, id);
+const getProjectJsonPath = id => path.join(getProjectDir(id), 'project.json');
+
+const readProject = id => {
+  try {
+    return JSON.parse(fs.readFileSync(getProjectJsonPath(id), 'utf8'));
+  } catch (err) {
+    return null;
+  }
+};
+
+const writeProject = (id, data) => {
+  fs.mkdirSync(getProjectDir(id), {recursive: true});
+  fs.writeFileSync(getProjectJsonPath(id), JSON.stringify(data, null, 2));
+};
+
+const listProjects = () => {
+  let names = [];
+  try {
+    names = fs.readdirSync(PROJECTS_DIR);
+  } catch (err) {
+    return [];
+  }
+  return names
+    .filter(safeProjectId)
+    .map(id => readProject(id))
+    .filter(project => project && project.fileData)
+    .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+};
+
+// Collect frame dimensions from fileData so the homepage / sidebar can show
+// correctly proportioned previews without shipping the whole fileData.
+const collectNodeSizes = (node, sizes) => {
+  if (!node || typeof node !== 'object') return;
+  if (node.id) {
+    const box = node.absoluteBoundingBox;
+    const width = (box && Number(box.width)) || Number(node.width);
+    const height = (box && Number(box.height)) || Number(node.height);
+    if (width > 0 && height > 0) {
+      sizes[node.id] = {width, height};
+    }
+  }
+  if (Array.isArray(node.children)) {
+    node.children.forEach(child => collectNodeSizes(child, sizes));
+  }
+};
+
+const buildProjectDetails = project => {
+  const sizes = {};
+  collectNodeSizes(project.fileData && project.fileData.document, sizes);
+  const pagedFrames = project.pagedFrames || {};
+  let frameCount = 0;
+  const pages = Object.keys(pagedFrames).map(pageId => {
+    const page = pagedFrames[pageId] || {};
+    const frames = (page.frames || []).map(frame => {
+      const size = sizes[frame.id] || {};
+      const fileName = `${String(frame.id).replace(/:/g, '-')}.png`;
+      frameCount += 1;
+      return {
+        id: frame.id,
+        name: frame.name || '未命名画板',
+        width: size.width || 1440,
+        height: size.height || 900,
+        image: `/p/${encodeURIComponent(project.id)}/data/${encodeURIComponent(fileName)}`
+      };
+    });
+    return {
+      id: pageId,
+      name: page.name || '未命名页面',
+      frames
+    };
+  });
+  return {
+    id: project.id,
+    name: project.name || '未命名项目',
+    createdAt: project.createdAt,
+    updatedAt: project.updatedAt,
+    frameCount: project.frameCount != null ? project.frameCount : frameCount,
+    url: `/p/${encodeURIComponent(project.id)}/`,
+    pages
+  };
+};
+
+const readJsonBody = req =>
+  new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    req.on('data', chunk => {
+      size += chunk.length;
+      if (size > MAX_JSON_BODY) {
+        reject(Object.assign(new Error('Request body too large'), {status: 413}));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      try {
+        const text = Buffer.concat(chunks).toString('utf8');
+        resolve(text ? JSON.parse(text) : {});
+      } catch (err) {
+        reject(Object.assign(new Error('Invalid JSON body'), {status: 400}));
+      }
+    });
+    req.on('error', reject);
+  });
+
+const serveFile = (res, filePath, options = {}) => {
+  fs.stat(filePath, (err, stat) => {
+    if (err || !stat.isFile()) {
+      return sendText(res, 404, 'Not Found');
+    }
+    const ext = path.extname(filePath).toLowerCase();
+    const headers = {
+      'Content-Type': MIME[ext] || 'application/octet-stream',
+      'Content-Length': stat.size,
+      'Cache-Control': options.cache || 'no-cache'
+    };
+    if (options.downloadName) {
+      headers['Content-Disposition'] = `attachment; filename*=UTF-8''${encodeURIComponent(options.downloadName)}`;
+    }
+    res.writeHead(200, headers);
+    if (options.headOnly) {
+      return res.end();
+    }
+    fs.createReadStream(filePath)
+      .on('error', () => {
+        res.destroy();
+      })
+      .pipe(res);
+  });
+};
+
+const serveBuildFile = (res, relativePath) => {
+  const target = path.resolve(BUILD_DIR, relativePath);
+  const buildRoot = BUILD_DIR.endsWith(path.sep) ? BUILD_DIR : BUILD_DIR + path.sep;
+  if (target !== BUILD_DIR && !target.startsWith(buildRoot)) {
+    return sendText(res, 403, 'Forbidden');
+  }
+  serveFile(res, target);
+};
+
+const injectViewerHtml = (project) => {
+  const indexPath = path.join(BUILD_DIR, 'index.html');
+  let html = fs.readFileSync(indexPath, 'utf8');
+  const fileData = project.fileData || {};
+  const settings = project.settings || {};
+  const pagedFrames = project.pagedFrames || {};
+  const nestedFrames = project.nestedFrames || [];
+  const frames = settings.useNestedPages ? nestedFrames : pagedFrames;
+  html = html
+    .replace(/PAGED_FRAMES\s*=\s*""/, `PAGED_FRAMES = ${jsonStringForScript(frames)}`)
+    .replace(/SETTINGS\s*=\s*""/, `SETTINGS = ${jsonStringForScript(settings)}`)
+    .replace(/FILE_DATA\s*=\s*""/, `FILE_DATA = ${jsonStringForScript(fileData)}`);
+  return html;
+};
+
+const renderHomePage = projects => {
+  const template = fs.readFileSync(HOME_PAGE_PATH, 'utf8');
+  const details = projects.map(buildProjectDetails);
+  return template.replace('/*__PROJECTS__*/[]', () => jsonStringForScript(details));
+};
+
+const handleApi = async (req, res, url) => {
+  const {pathname} = url;
+  if (pathname === '/api/projects' && req.method === 'GET') {
+    const projects = listProjects();
+    const withDetails = url.searchParams.get('details') === '1' || url.searchParams.get('details') === 'true';
+    return sendJson(res, 200, {
+      projects: withDetails
+        ? projects.map(buildProjectDetails)
+        : projects.map(project => ({
+            id: project.id,
+            name: project.name,
+            createdAt: project.createdAt,
+            updatedAt: project.updatedAt,
+            frameCount: project.frameCount,
+            url: `/p/${project.id}/`
+          }))
+    });
+  }
+
+  if (pathname === '/api/projects' && req.method === 'POST') {
+    const body = await readJsonBody(req);
+    const name = String((body && body.name) || '未命名项目').slice(0, 200);
+    const id = `${Date.now().toString(36)}${crypto.randomBytes(3).toString('hex')}`;
+    const now = Date.now();
+    writeProject(id, {id, name, createdAt: now, updatedAt: now, frameCount: 0});
+    return sendJson(res, 201, {id, name, url: `/p/${id}/`});
+  }
+
+  const match = pathname.match(/^\/api\/projects\/([^/]+)(?:\/([^/]+))?$/);
+  if (!match) {
+    return sendJson(res, 404, {error: 'Not found'});
+  }
+  const id = decodeURIComponent(match[1]);
+  const action = match[2] || '';
+  if (!safeProjectId(id)) {
+    return sendJson(res, 400, {error: 'Invalid project id'});
+  }
+  const existing = readProject(id);
+
+  if (!existing && action !== '') {
+    return sendJson(res, 404, {error: 'Project not found'});
+  }
+
+  if (action === '' && req.method === 'GET') {
+    return sendJson(res, 200, {
+      id: existing.id,
+      name: existing.name,
+      createdAt: existing.createdAt,
+      updatedAt: existing.updatedAt,
+      frameCount: existing.frameCount,
+      url: `/p/${existing.id}/`
+    });
+  }
+
+  if (action === 'file' && req.method === 'PUT') {
+    const body = await readJsonBody(req);
+    if (!body || typeof body !== 'object' || !body.fileData) {
+      return sendJson(res, 400, {error: 'Missing fileData'});
+    }
+    const pagedFrames = body.pagedFrames || {};
+    const frameCount = Object.keys(pagedFrames).reduce(
+      (sum, key) => sum + ((pagedFrames[key] && pagedFrames[key].frames) || []).length,
+      0
+    );
+    const now = Date.now();
+    const project = {
+      ...existing,
+      id,
+      name: body.name || existing.name || '未命名项目',
+      fileData: body.fileData,
+      pagedFrames,
+      nestedFrames: body.nestedFrames || [],
+      settings: body.settings || {},
+      frameCount,
+      updatedAt: now
+    };
+    writeProject(id, project);
+    return sendJson(res, 200, {ok: true, id, url: `/p/${id}/`});
+  }
+
+  if (action === 'asset' && req.method === 'PUT') {
+    const relRaw = url.searchParams.get('path') || '';
+    const rel = relRaw.replace(/\\/g, '/').replace(/^\/+/, '');
+    const parts = rel.split('/');
+    const filesRoot = path.resolve(getProjectDir(id), 'files');
+    const target = path.resolve(filesRoot, rel);
+    if (!rel || parts.some(part => !part || part === '.' || part === '..') || !target.startsWith(filesRoot + path.sep)) {
+      return sendJson(res, 400, {error: 'Invalid asset path'});
+    }
+    await new Promise((resolve, reject) => {
+      fs.mkdirSync(path.dirname(target), {recursive: true});
+      const ws = fs.createWriteStream(target);
+      let bytes = 0;
+      req.on('data', chunk => {
+        bytes += chunk.length;
+      });
+      req.on('aborted', () => {
+        ws.destroy();
+        reject(new Error('Upload aborted'));
+      });
+      req.on('error', err => {
+        ws.destroy();
+        reject(err);
+      });
+      ws.on('error', reject);
+      ws.on('finish', () => resolve(bytes));
+      req.pipe(ws);
+    });
+    return sendJson(res, 200, {ok: true, path: rel});
+  }
+
+  if (action === 'finish' && req.method === 'POST') {
+    const now = Date.now();
+    const project = {...existing, finished: true, updatedAt: now};
+    writeProject(id, project);
+    return sendJson(res, 200, {id, url: `/p/${id}/`});
+  }
+
+  return sendJson(res, 405, {error: 'Method not allowed'});
+};
+
+const handleProjectRequest = (req, res, url, pathname) => {
+  const parts = pathname.split('/').filter(Boolean); // ['p', ':id', ...]
+  const id = parts[1];
+  if (!safeProjectId(id)) return sendText(res, 404, 'Project not found');
+  const project = readProject(id);
+  if (!project || !project.fileData) return sendText(res, 404, 'Project not found');
+
+  const prefix = `/p/${id}`;
+  const hasTrailingSlash = pathname === `${prefix}/`;
+  const rest = pathname.startsWith(prefix) ? pathname.slice(prefix.length).replace(/^\/+/, '') : '';
+  // Redirect /p/:id to /p/:id/ so relative asset URLs work.
+  if (!hasTrailingSlash && rest === '') {
+    res.writeHead(302, {Location: `/p/${encodeURIComponent(id)}/${url.search}`});
+    return res.end();
+  }
+  if (rest === '' || rest === 'index.html') {
+    const html = injectViewerHtml(project);
+    res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store'});
+    return res.end(html);
+  }
+  if (rest.startsWith('data/')) {
+    const filesRoot = path.resolve(getProjectDir(id), 'files');
+    const target = path.resolve(filesRoot, rest);
+    if (!target.startsWith(filesRoot + path.sep)) return sendText(res, 403, 'Forbidden');
+    return serveFile(res, target, {cache: 'public, max-age=31536000, immutable'});
+  }
+  // Everything else (static/js, static/css, static/media, favicon, logo, manifest...) comes from the viewer build.
+  return serveBuildFile(res, rest);
+};
+
+const server = http.createServer(async (req, res) => {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET,HEAD,POST,PUT,DELETE,OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', '*');
+  res.setHeader('Access-Control-Allow-Private-Network', 'true');
+  res.setHeader('Access-Control-Max-Age', '86400');
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204);
+    return res.end();
+  }
+
+  let url;
+  try {
+    url = new URL(req.url || '/', 'http://localhost');
+  } catch (err) {
+    return sendText(res, 400, 'Bad Request');
+  }
+  let pathname;
+  try {
+    pathname = decodeURIComponent(url.pathname);
+    if (url.pathname.startsWith('/api/')) {
+      return await handleApi(req, res, url);
+    }
+    if (pathname === '/' || pathname === '/index.html') {
+      const html = renderHomePage(listProjects());
+      res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store'});
+      return res.end(html);
+    }
+    if (pathname === '/viewer') {
+      res.writeHead(302, {Location: '/viewer/'});
+      return res.end();
+    }
+    if (pathname.startsWith('/viewer/')) {
+      const rest = pathname.slice('/viewer/'.length);
+      if (!rest || rest === 'index.html') {
+        return serveBuildFile(res, 'index.html');
+      }
+      return serveBuildFile(res, rest);
+    }
+    if (pathname.startsWith('/p/')) {
+      return handleProjectRequest(req, res, url, pathname);
+    }
+    // Backwards-compatible static serving of the build root (assets only).
+    if (pathname.startsWith('/static/') || /\.[A-Za-z0-9]+$/.test(pathname)) {
+      return serveBuildFile(res, pathname.replace(/^\/+/, ''));
+    }
+    return sendText(res, 404, 'Not Found');
+  } catch (err) {
+    console.error(err);
+    if (!res.headersSent) {
+      sendJson(res, err.status || 500, {error: err.message || 'Internal Server Error'});
+    } else {
+      res.end();
+    }
+  }
+});
+
+server.listen(PORT, HOST, () => {
+  console.log(`Heron Handoff server is running`);
+  console.log(`  Viewer build: ${BUILD_DIR}`);
+  console.log(`  Project data: ${DATA_DIR}`);
+  console.log(`  Local:        http://localhost:${PORT}/`);
+  console.log(`  Network:      http://<your-ip>:${PORT}/`);
+});

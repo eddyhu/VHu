@@ -1,0 +1,22 @@
+{
+  "en": {
+    "pages": "Pages",
+    "components": "Components",
+    "no components": "no components",
+    "component placeholder": "type to filter",
+    "all frames": "All frames",
+    "search frames": "Search projects / frames",
+    "current": "Current",
+    "no frames found": "No matching frames"
+  },
+  "zh": {
+    "pages": "页面",
+    "components": "组件",
+    "no components": "没有组件",
+    "component placeholder": "输入文字筛选",
+    "all frames": "全部画板",
+    "search frames": "搜索项目 / 画板",
+    "current": "当前",
+    "no frames found": "没有匹配的画板"
+  }
+}

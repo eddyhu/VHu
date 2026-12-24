@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Heron Handoff · 全部画板</title>
+  <link rel="icon" href="/favicon.ico" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      width: 100%; height: 100%; margin: 0; overflow: hidden;
+      background: #0e111b; color: #eef1f7;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    button, input { font-family: inherit; }
+    .viewport {
+      position: absolute; inset: 0; overflow: hidden; cursor: grab;
+      background-color: #0e111b;
+      background-image: radial-gradient(rgba(255,255,255,.085) 1px, transparent 1px);
+      background-size: 28px 28px;
+      background-position: 0 0;
+      touch-action: none;
+    }
+    .viewport.grabbing { cursor: grabbing; }
+    .world {
+      position: absolute; left: 0; top: 0;
+      transform-origin: 0 0;
+      will-change: transform;
+    }
+    .frame-card {
+      position: absolute;
+      display: flex; flex-direction: column;
+      border-radius: 12px;
+      background: #1a1f2e;
+      border: 1px solid rgba(255,255,255,.08);
+      box-shadow: 0 8px 24px rgba(0,0,0,.28);
+      overflow: hidden;
+      cursor: pointer;
+      user-select: none;
+      outline: none;
+      transition: border-color .16s ease, box-shadow .16s ease;
+    }
+    .frame-card:hover, .frame-card:focus-visible {
+      border-color: rgba(91,157,255,.7);
+      box-shadow: 0 14px 36px rgba(0,0,0,.42), 0 0 0 2px rgba(91,157,255,.16);
+    }
+    .frame-card.selected {
+      border-color: #5b9dff;
+      box-shadow: 0 14px 36px rgba(0,0,0,.42), 0 0 0 3px rgba(91,157,255,.22);
+    }
+    .card-preview {
+      position: relative;
+      display: flex; align-items: center; justify-content: center;
+      background: #10141f;
+      border-bottom: 1px solid rgba(255,255,255,.06);
+      overflow: hidden;
+    }
+    .card-preview img {
+      display: block;
+      max-width: 100%; max-height: 100%;
+      width: auto; height: auto;
+      object-fit: contain;
+      pointer-events: none;
+      -webkit-user-drag: none;
+    }
+    .card-preview.missing::after {
+      content: "图片未找到";
+      color: #5f6b85; font-size: 12px;
+    }
+    .open-badge {
+      position: absolute; right: 10px; bottom: 10px;
+      padding: 4px 10px; border-radius: 999px;
+      background: rgba(47, 125, 246, .94);
+      color: #fff; font-size: 11px; line-height: 1.4; white-space: nowrap;
+      opacity: 0; transform: translateY(4px);
+      transition: opacity .16s ease, transform .16s ease;
+      pointer-events: none;
+    }
+    .frame-card:hover .open-badge, .frame-card.selected .open-badge {
+      opacity: 1; transform: translateY(0);
+    }
+    .card-meta {
+      height: 62px; padding: 10px 13px;
+      display: flex; flex-direction: column; justify-content: center;
+      background: #1a1f2e;
+    }
+    .card-title {
+      font-size: 13px; font-weight: 600; line-height: 18px;
+      color: #eef1f7;
+      overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+    }
+    .card-sub {
+      margin-top: 4px;
+      font-size: 11px; line-height: 16px;
+      color: #8a94aa;
+      overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+    }
+    .topbar {
+      position: fixed; top: 0; left: 0; right: 0; height: 56px;
+      display: flex; align-items: center; gap: 16px;
+      padding: 0 20px;
+      background: rgba(15,18,28,.86);
+      border-bottom: 1px solid rgba(255,255,255,.07);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      z-index: 30;
+    }
+    .brand {
+      display: flex; align-items: center; gap: 12px;
+      color: inherit; text-decoration: none; flex: 0 0 auto;
+    }
+    .brand img { display: block; height: 28px; width: auto; }
+    .brand-divider { width: 1px; height: 20px; background: rgba(255,255,255,.14); }
+    .topbar-title { font-size: 14px; font-weight: 600; color: #dfe5f2; }
+    .topbar-space { flex: 1; }
+    .topbar-search {
+      position: relative; flex: 0 0 auto;
+    }
+    .topbar-search svg {
+      position: absolute; left: 10px; top: 50%; transform: translateY(-50%);
+      color: #77829b; pointer-events: none;
+    }
+    .topbar-search input {
+      width: 230px; height: 32px;
+      padding: 0 12px 0 32px;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,.1);
+      background: rgba(255,255,255,.06);
+      color: #eef1f7; font-size: 12px;
+      outline: none;
+      transition: border-color .16s ease, background .16s ease;
+    }
+    .topbar-search input::placeholder { color: #7c879f; }
+    .topbar-search input:focus {
+      border-color: rgba(91,157,255,.7);
+      background: rgba(255,255,255,.09);
+    }
+    .topbar-stats {
+      flex: 0 0 auto;
+      font-size: 12px; color: #8f99ae; white-space: nowrap;
+    }
+    .hint {
+      position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
+      padding: 8px 16px; border-radius: 999px;
+      background: rgba(21,25,38,.88);
+      border: 1px solid rgba(255,255,255,.08);
+      color: #99a3b8; font-size: 12px; white-space: nowrap;
+      z-index: 20; pointer-events: none;
+      box-shadow: 0 6px 18px rgba(0,0,0,.22);
+    }
+    .zoom-controls {
+      position: fixed; right: 20px; bottom: 20px;
+      display: flex; align-items: center; gap: 2px;
+      padding: 4px;
+      border-radius: 10px;
+      background: rgba(21,25,38,.94);
+      border: 1px solid rgba(255,255,255,.09);
+      box-shadow: 0 8px 22px rgba(0,0,0,.3);
+      z-index: 25;
+    }
+    .zoom-controls button {
+      height: 30px; min-width: 30px; padding: 0 8px;
+      border: none; border-radius: 7px;
+      background: transparent; color: #cfd6e6;
+      font-size: 14px; line-height: 1; cursor: pointer;
+      transition: background .14s ease, color .14s ease;
+    }
+    .zoom-controls button:hover { background: rgba(255,255,255,.1); color: #fff; }
+    .zoom-controls button.zoom-value {
+      min-width: 54px; font-size: 12px; font-variant-numeric: tabular-nums;
+      color: #99a3b8;
+    }
+    .zoom-controls button.zoom-fit { font-size: 12px; padding: 0 10px; }
+    .zoom-sep { width: 1px; height: 18px; margin: 0 2px; background: rgba(255,255,255,.1); }
+    .empty {
+      position: fixed; inset: 0; z-index: 15;
+      display: flex; align-items: center; justify-content: center;
+      padding: 80px 24px 60px; pointer-events: none;
+    }
+    .empty-card {
+      max-width: 540px; padding: 44px 48px;
+      border-radius: 20px; text-align: center;
+      background: rgba(25,29,44,.88);
+      border: 1px dashed rgba(130,150,190,.38);
+      box-shadow: 0 18px 48px rgba(0,0,0,.28);
+      pointer-events: auto;
+    }
+    .empty-icon {
+      width: 58px; height: 58px; margin: 0 auto 18px;
+      display: flex; align-items: center; justify-content: center;
+      border-radius: 16px;
+      background: linear-gradient(135deg, rgba(47,125,246,.24), rgba(106,92,255,.24));
+      color: #7db1ff; font-size: 28px;
+    }
+    .empty-card h2 { margin: 0 0 12px; font-size: 20px; font-weight: 600; color: #f0f3fa; }
+    .empty-card p { margin: 0; color: #919bb0; font-size: 13px; line-height: 1.9; }
+    .empty-card strong { color: #cfd8ea; font-weight: 600; }
+    .hidden { display: none !important; }
+    @media (max-width: 720px) {
+      .topbar { gap: 10px; padding: 0 12px; }
+      .brand-divider, .topbar-title, .topbar-stats, .hint { display: none; }
+      .topbar-search input { width: 150px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="viewport" class="viewport">
+    <div id="world" class="world"></div>
+  </div>
+
+  <header class="topbar">
+    <a class="brand" href="/" title="返回网站首页">
+      <img src="/logo.svg" alt="Heron Handoff" />
+    </a>
+    <span class="brand-divider"></span>
+    <span class="topbar-title">全部画板</span>
+    <span class="topbar-space"></span>
+    <div class="topbar-search">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+      <input id="search" type="text" placeholder="搜索项目 / 页面 / 画板" autocomplete="off" spellcheck="false" />
+    </div>
+    <span id="stats" class="topbar-stats"></span>
+  </header>
+
+  <div id="empty" class="empty hidden">
+    <div class="empty-card">
+      <div class="empty-icon">◈</div>
+      <h2 id="empty-title">还没有上传过设计稿</h2>
+      <p id="empty-desc">在 MasterGo 中运行 <strong>Heron Handoff</strong> 插件，选择 Frame 后上传，所有画板会自动平铺显示在这里。双击画板即可查看详细标注。</p>
+    </div>
+  </div>
+
+  <div class="hint">拖动空白处平移 · 滚轮缩放 · 双击画板查看详细标注</div>
+
+  <div class="zoom-controls" id="zoom-controls">
+    <button id="zoom-out" type="button" title="缩小">−</button>
+    <button id="zoom-value" class="zoom-value" type="button" title="重置为 100%">100%</button>
+    <button id="zoom-in" type="button" title="放大">+</button>
+    <span class="zoom-sep"></span>
+    <button id="zoom-fit" class="zoom-fit" type="button" title="适应画布">适应画布</button>
+  </div>
+
+  <script>window.__PROJECTS__ = /*__PROJECTS__*/[];</script>
+  <script>
+    (function () {
+      var projects = Array.isArray(window.__PROJECTS__) ? window.__PROJECTS__ : [];
+      var viewport = document.getElementById('viewport');
+      var world = document.getElementById('world');
+      var empty = document.getElementById('empty');
+      var emptyTitle = document.getElementById('empty-title');
+      var emptyDesc = document.getElementById('empty-desc');
+      var searchInput = document.getElementById('search');
+      var statsEl = document.getElementById('stats');
+      var zoomValueEl = document.getElementById('zoom-value');
+
+      var PREVIEW_H = 240;
+      var META_H = 62;
+      var GAP_X = 64;
+      var GAP_Y = 74;
+
+      var state = {
+        view: {x: 0, y: 0, k: 1},
+        bounds: null,
+        query: '',
+        totalFrames: 0
+      };
+
+      function clamp(value, min, max) {
+        return Math.max(min, Math.min(max, value));
+      }
+
+      function getImageFallback(projectId, frameId) {
+        return '/p/' + encodeURIComponent(projectId) + '/data/' +
+          encodeURIComponent(String(frameId).replace(/:/g, '-') + '.png');
+      }
+
+      function collectAllFrames() {
+        var list = [];
+        projects.forEach(function (project) {
+          var pages = Array.isArray(project.pages) ? project.pages : [];
+          pages.forEach(function (page) {
+            var frames = Array.isArray(page.frames) ? page.frames : [];
+            frames.forEach(function (frame) {
+              list.push({
+                id: frame.id,
+                name: frame.name || '未命名画板',
+                width: Number(frame.width) || 1440,
+                height: Number(frame.height) || 900,
+                image: frame.image || getImageFallback(project.id, frame.id),
+                projectId: project.id,
+                projectName: project.name || '未命名项目',
+                pageName: page.name || '未命名页面',
+                href: '/p/' + encodeURIComponent(project.id) + '/?frame=' + encodeURIComponent(frame.id)
+              });
+            });
+          });
+        });
+        return list;
+      }
+
+      var allFrames = collectAllFrames();
+      state.totalFrames = allFrames.length;
+
+      function filterFrames(query) {
+        var q = (query || '').trim().toLowerCase();
+        if (!q) return allFrames.slice();
+        return allFrames.filter(function (item) {
+          return [item.name, item.projectName, item.pageName].join(' ').toLowerCase().indexOf(q) > -1;
+        });
+      }
+
+      function packRows(items, capacity) {
+        var rows = [];
+        var row = [];
+        var rowWidth = 0;
+        items.forEach(function (item) {
+          if (row.length && rowWidth + GAP_X + item._w > capacity) {
+            rows.push(row);
+            row = [];
+            rowWidth = 0;
+          }
+          rowWidth += (row.length ? GAP_X : 0) + item._w;
+          row.push(item);
+        });
+        if (row.length) rows.push(row);
+        return rows;
+      }
+
+      function measureRows(rows) {
+        var totalW = 0;
+        rows.forEach(function (r) {
+          var width = 0;
+          r.forEach(function (item, i) {
+            width += item._w + (i ? GAP_X : 0);
+          });
+          if (width > totalW) totalW = width;
+        });
+        var cardHeight = PREVIEW_H + META_H;
+        var height = rows.length
+          ? rows.length * cardHeight + (rows.length - 1) * GAP_Y
+          : 0;
+        return {totalW: totalW, totalH: height};
+      }
+
+      function layout(items, availW, availH) {
+        items.forEach(function (item) {
+          var ratio = item.width > 0 && item.height > 0 ? item.width / item.height : 1.5;
+          item._w = Math.round(clamp(PREVIEW_H * ratio, 150, 450));
+        });
+        if (!items.length) return {items: items, bounds: null};
+
+        // Try several row widths and pick the arrangement that fills the
+        // viewport best (roughly balanced rows instead of one lonely card).
+        var totalItemWidth = 0;
+        var maxItemWidth = 0;
+        items.forEach(function (item, i) {
+          totalItemWidth += item._w + (i ? GAP_X : 0);
+          if (item._w > maxItemWidth) maxItemWidth = item._w;
+        });
+        var safeW = Math.max(320, availW || 1300);
+        var safeH = Math.max(240, availH || 700);
+        var step = Math.max(30, Math.round(totalItemWidth / 180));
+        var capacities = [];
+        for (var cap = maxItemWidth; cap <= totalItemWidth; cap += step) {
+          capacities.push(cap);
+        }
+        if (capacities[capacities.length - 1] !== totalItemWidth) {
+          capacities.push(totalItemWidth);
+        }
+        var best = null;
+        capacities.forEach(function (capacity) {
+          var candidateRows = packRows(items, capacity);
+          var size = measureRows(candidateRows);
+          var scale = Math.min(safeW / size.totalW, safeH / size.totalH, 1);
+          // Prefer larger cards; break ties by fewer rows.
+          var score = scale - candidateRows.length * 0.0001;
+          if (!best || score > best.score) {
+            best = {rows: candidateRows, size: size, score: score};
+          }
+        });
+        var rows = best.rows;
+        var totalW = best.size.totalW;
+
+        var y = 0;
+        rows.forEach(function (r) {
+          var rw = 0;
+          r.forEach(function (item, i) {
+            rw += item._w + (i ? GAP_X : 0);
+          });
+          var x = (totalW - rw) / 2;
+          r.forEach(function (item) {
+            item.x = Math.round(x);
+            item.y = Math.round(y);
+            x += item._w + GAP_X;
+          });
+          y += PREVIEW_H + META_H + GAP_Y;
+        });
+
+        return {
+          items: items,
+          bounds: {
+            minX: 0,
+            minY: 0,
+            maxX: totalW,
+            maxY: y - GAP_Y
+          }
+        };
+      }
+
+      function applyView() {
+        var v = state.view;
+        world.style.transform = 'translate(' + v.x + 'px, ' + v.y + 'px) scale(' + v.k + ')';
+        viewport.style.backgroundSize = (28 * v.k) + 'px ' + (28 * v.k) + 'px';
+        viewport.style.backgroundPosition = v.x + 'px ' + v.y + 'px';
+        zoomValueEl.textContent = Math.round(v.k * 100) + '%';
+      }
+
+      function zoomAt(clientX, clientY, factor) {
+        var rect = viewport.getBoundingClientRect();
+        var cx = clientX - rect.left;
+        var cy = clientY - rect.top;
+        var v = state.view;
+        var nextK = clamp(v.k * factor, 0.08, 4);
+        var ratio = nextK / v.k;
+        v.x = cx - (cx - v.x) * ratio;
+        v.y = cy - (cy - v.y) * ratio;
+        v.k = nextK;
+        applyView();
+      }
+
+      function fitView() {
+        var bounds = state.bounds;
+        var vw = viewport.clientWidth;
+        var vh = viewport.clientHeight;
+        if (!bounds || !vw || !vh) {
+          state.view = {x: 0, y: 0, k: 1};
+          applyView();
+          return;
+        }
+        var padLeft = 70;
+        var padRight = 70;
+        var padTop = 96;
+        var padBottom = 92;
+        var availW = Math.max(160, vw - padLeft - padRight);
+        var availH = Math.max(160, vh - padTop - padBottom);
+        var bw = Math.max(1, bounds.maxX - bounds.minX);
+        var bh = Math.max(1, bounds.maxY - bounds.minY);
+        var k = clamp(Math.min(availW / bw, availH / bh), 0.08, 1);
+        state.view.k = k;
+        state.view.x = padLeft + (availW - bw * k) / 2 - bounds.minX * k;
+        state.view.y = padTop + (availH - bh * k) / 2 - bounds.minY * k;
+        applyView();
+      }
+
+      function updateEmptyState(visibleCount) {
+        if (visibleCount > 0) {
+          empty.classList.add('hidden');
+          return;
+        }
+        empty.classList.remove('hidden');
+        if (state.totalFrames === 0) {
+          emptyTitle.textContent = '还没有上传过设计稿';
+          emptyDesc.innerHTML = '在 MasterGo 中运行 <strong>Heron Handoff</strong> 插件，选择 Frame 后上传，所有画板会自动平铺显示在这里。双击画板即可查看详细标注。';
+        } else {
+          emptyTitle.textContent = '没有找到匹配的画板';
+          emptyDesc.textContent = '换一个关键词试试，或清空搜索框查看全部画板。';
+        }
+      }
+
+      function updateStats(visibleCount) {
+        if (!projects.length && !state.totalFrames) {
+          statsEl.textContent = '';
+          return;
+        }
+        if (state.query && state.query.trim()) {
+          statsEl.textContent = visibleCount + ' / ' + state.totalFrames + ' 个画板';
+        } else {
+          statsEl.textContent = state.totalFrames + ' 个画板 · ' + projects.length + ' 个项目';
+        }
+      }
+
+      function createCard(item) {
+        var card = document.createElement('div');
+        card.className = 'frame-card';
+        card.tabIndex = 0;
+        card.dataset.href = item.href;
+        card.style.left = item.x + 'px';
+        card.style.top = item.y + 'px';
+        card.style.width = item._w + 'px';
+        card.setAttribute('role', 'button');
+        card.setAttribute('aria-label', '双击打开画板 ' + item.name);
+        card.title = '双击查看详细标注';
+
+        var preview = document.createElement('div');
+        preview.className = 'card-preview';
+        preview.style.height = PREVIEW_H + 'px';
+
+        var img = document.createElement('img');
+        img.src = item.image;
+        img.alt = item.name;
+        img.draggable = false;
+        img.loading = 'lazy';
+        img.addEventListener('error', function () {
+          preview.classList.add('missing');
+          if (img.parentNode) img.parentNode.removeChild(img);
+        });
+        preview.appendChild(img);
+
+        var badge = document.createElement('span');
+        badge.className = 'open-badge';
+        badge.textContent = '双击查看标注';
+        preview.appendChild(badge);
+
+        var meta = document.createElement('div');
+        meta.className = 'card-meta';
+        var title = document.createElement('div');
+        title.className = 'card-title';
+        title.textContent = item.name;
+        var sub = document.createElement('div');
+        sub.className = 'card-sub';
+        sub.textContent = item.projectName + ' · ' + item.pageName;
+        meta.appendChild(title);
+        meta.appendChild(sub);
+
+        card.appendChild(preview);
+        card.appendChild(meta);
+        return card;
+      }
+
+      function render(shouldFit) {
+        var visible = filterFrames(state.query);
+        var vw = viewport.clientWidth || 1440;
+        var vh = viewport.clientHeight || 900;
+        var laidOut = layout(visible, Math.max(160, vw - 140), Math.max(160, vh - 188));
+        state.bounds = laidOut.bounds;
+        world.innerHTML = '';
+        var fragment = document.createDocumentFragment();
+        laidOut.items.forEach(function (item) {
+          fragment.appendChild(createCard(item));
+        });
+        world.appendChild(fragment);
+        updateEmptyState(visible.length);
+        updateStats(visible.length);
+        if (shouldFit) {
+          fitView();
+        } else {
+          applyView();
+        }
+      }
+
+      // --- Pan / zoom interactions ---
+      var dragging = false;
+      var moved = false;
+      var dragStartX = 0;
+      var dragStartY = 0;
+      var dragOriginX = 0;
+      var dragOriginY = 0;
+      var suppressClickUntil = 0;
+
+      viewport.addEventListener('pointerdown', function (e) {
+        if (e.button !== 0) return;
+        if (e.target.closest && e.target.closest('.zoom-controls')) return;
+        dragging = true;
+        moved = false;
+        dragStartX = e.clientX;
+        dragStartY = e.clientY;
+        dragOriginX = state.view.x;
+        dragOriginY = state.view.y;
+        viewport.classList.add('grabbing');
+      });
+
+      // Listen on window (instead of using pointer capture) so that a plain
+      // click / double-click keeps its original target on the frame card.
+      window.addEventListener('pointermove', function (e) {
+        if (!dragging) return;
+        var dx = e.clientX - dragStartX;
+        var dy = e.clientY - dragStartY;
+        if (Math.abs(dx) + Math.abs(dy) > 3) moved = true;
+        state.view.x = dragOriginX + dx;
+        state.view.y = dragOriginY + dy;
+        applyView();
+      });
+
+      function endDrag() {
+        if (!dragging) return;
+        dragging = false;
+        viewport.classList.remove('grabbing');
+        if (moved) suppressClickUntil = Date.now() + 200;
+      }
+      window.addEventListener('pointerup', endDrag);
+      window.addEventListener('pointercancel', endDrag);
+
+      viewport.addEventListener('wheel', function (e) {
+        e.preventDefault();
+        if (e.shiftKey && !e.ctrlKey && !e.metaKey) {
+          state.view.x -= e.deltaY;
+          applyView();
+          return;
+        }
+        var factor = Math.exp(-e.deltaY * (e.ctrlKey || e.metaKey ? 0.01 : 0.0015));
+        zoomAt(e.clientX, e.clientY, factor);
+      }, {passive: false});
+
+      function selectCard(card) {
+        var selected = world.querySelector('.frame-card.selected');
+        if (selected) selected.classList.remove('selected');
+        if (card) card.classList.add('selected');
+      }
+
+      world.addEventListener('click', function (e) {
+        if (Date.now() < suppressClickUntil) return;
+        selectCard(e.target.closest ? e.target.closest('.frame-card') : null);
+      });
+
+      world.addEventListener('dblclick', function (e) {
+        if (Date.now() < suppressClickUntil) return;
+        var card = e.target.closest ? e.target.closest('.frame-card') : null;
+        if (card && card.dataset.href) {
+          window.location.href = card.dataset.href;
+        }
+      });
+
+      world.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        var card = e.target.closest ? e.target.closest('.frame-card') : null;
+        if (!card || !card.dataset.href) return;
+        e.preventDefault();
+        window.location.href = card.dataset.href;
+      });
+
+      document.getElementById('zoom-in').addEventListener('click', function () {
+        var rect = viewport.getBoundingClientRect();
+        zoomAt(rect.left + rect.width / 2, rect.top + rect.height / 2, 1.25);
+      });
+      document.getElementById('zoom-out').addEventListener('click', function () {
+        var rect = viewport.getBoundingClientRect();
+        zoomAt(rect.left + rect.width / 2, rect.top + rect.height / 2, 0.8);
+      });
+      zoomValueEl.addEventListener('click', function () {
+        var rect = viewport.getBoundingClientRect();
+        zoomAt(rect.left + rect.width / 2, rect.top + rect.height / 2, 1 / state.view.k);
+      });
+      document.getElementById('zoom-fit').addEventListener('click', fitView);
+
+      var searchTimer = null;
+      searchInput.addEventListener('input', function () {
+        if (searchTimer) clearTimeout(searchTimer);
+        searchTimer = setTimeout(function () {
+          state.query = searchInput.value;
+          render(true);
+        }, 100);
+      });
+
+      window.addEventListener('resize', function () {
+        applyView();
+      });
+
+      // Initial render: fit all frames into the viewport.
+      render(true);
+    })();
+  </script>
+</body>
+</html>

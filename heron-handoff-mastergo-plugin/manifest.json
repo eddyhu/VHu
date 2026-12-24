@@ -1,0 +1,7 @@
+{
+  "name": "Heron Handoff",
+  "api": "1.0.0",
+  "main": "./dist/code.js",
+  "ui": "./dist/ui.html",
+  "id": 213633881115737
+}

@@ -1,0 +1,64 @@
+const HtmlWebpackInlineSourcePlugin = require('html-webpack-inline-source-plugin')
+const HtmlWebpackPlugin = require('html-webpack-plugin')
+const webpack = require('webpack')
+const path = require('path')
+
+module.exports = (env, argv) => ({
+  mode: argv.mode === 'production' ? 'production' : 'development',
+
+  // This is necessary because Figma's 'eval' works differently than normal eval
+  devtool: argv.mode === 'production' ? false : 'inline-source-map',
+
+  entry: {
+    ui: './src/app/index.tsx', // The entry point for your UI code
+    code: './src/plugin/controller.ts', // The entry point for your plugin code
+  },
+
+  module: {
+    rules: [
+      // Converts TypeScript code to JavaScript
+      { test: /\.tsx?$/, use: 'ts-loader', exclude: /node_modules/ },
+
+      // Enables including CSS by doing "import './file.css'" in your TypeScript code
+      { test: /\.(css|less)$/, loader: [{ loader: 'style-loader' }, { loader: 'css-loader' }, { loader: 'less-loader' }] },
+
+      // Allows you to use "<%= require('./file.svg') %>" in your HTML code to get a data URI
+      { test: /\.(png|jpg|gif|webp|svg)$/, loader: [{ loader: 'url-loader' }] },
+    ],
+  },
+
+  // Webpack tries these extensions for you if you omit the extension like "import './file'"
+  resolve: {
+    extensions: ['.tsx', '.ts', '.jsx', '.js'],
+    alias: {
+      "@app": path.resolve(__dirname, 'src/app/'),
+      "@components": path.resolve(__dirname, 'src/app/components/'),
+      "@pages": path.resolve(__dirname, 'src/app/pages/'),
+      "@assets": path.resolve(__dirname, 'src/app/assets/'),
+      "@lang": path.resolve(__dirname, 'src/app/lang/'),
+      "@utils": path.resolve(__dirname, 'src/utils/')
+    }
+  },
+
+  output: {
+    filename: '[name].js',
+    path: path.resolve(__dirname, 'dist'), // Compile into a folder called "dist"
+  },
+
+  // Tells Webpack to generate "ui.html" and to inline "ui.ts" into it
+  plugins: [
+    // Optional HTTPS base URL of a deployed heron-handoff viewer (must end with '/').
+    // Leave empty to use the viewer build embedded at build time (default).
+    // e.g. HERON_VIEWER_URL=https://handoff.example.com/ npm run build
+    new webpack.DefinePlugin({
+      'process.env.HERON_VIEWER_URL': JSON.stringify(process.env.HERON_VIEWER_URL || '')
+    }),
+    new HtmlWebpackPlugin({
+      template: './src/app/index.html',
+      filename: 'ui.html',
+      inlineSource: '.(js)$',
+      chunks: ['ui'],
+    }),
+    new HtmlWebpackInlineSourcePlugin(),
+  ],
+})

@@ -1,0 +1,24 @@
+# dependencies
+node_modules/
+
+# build output
+build/
+dist/
+coverage/
+
+# runtime data (uploaded projects / images)
+storage/
+
+# local env & logs
+.env
+.env.local
+.env.*.local
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# OS / editor
+.DS_Store
+*.swp
+.idea/
+.vscode/
