@@ -67,7 +67,10 @@ class LeftPanel extends React.Component {
     const { leftCollapse } = globalSettings
     const { tabIndex, projects, projectsLoaded } = this.state
     const currentProjectId = getCurrentProjectId()
-    const hasProjectList = !!currentProjectId && projects.some(project => project.id === currentProjectId)
+    const currentProject = currentProjectId
+      ? projects.find(project => project.id === currentProjectId) || null
+      : null
+    const hasProjectList = !!currentProject
     const waitingForProjects = !!currentProjectId && !projectsLoaded
     return (
       <div
@@ -94,9 +97,10 @@ class LeftPanel extends React.Component {
               waitingForProjects ?
               null :
               hasProjectList ?
+              // Only show the current project's frames in the viewer sidebar.
               <Projects
                 visible={tabIndex===0}
-                projects={projects}
+                projects={[currentProject]}
                 currentProjectId={currentProjectId}
                 onFrameChange={onFrameOrComponentChange}
               /> :
