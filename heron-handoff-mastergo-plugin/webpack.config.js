@@ -47,11 +47,14 @@ module.exports = (env, argv) => ({
 
   // Tells Webpack to generate "ui.html" and to inline "ui.ts" into it
   plugins: [
-    // Optional HTTPS base URL of a deployed heron-handoff viewer (must end with '/').
-    // Leave empty to use the viewer build embedded at build time (default).
-    // e.g. HERON_VIEWER_URL=https://handoff.example.com/ npm run build
+    // Build-time upload/viewer addresses (all optional).
+    //   HERON_UPLOAD_URL=http://127.0.0.1:15001/   (where plugin uploads requests)
+    //   HERON_VIEWER_URL=https://handoff.example.com/  (public base for project links)
+    //   HERON_LEGACY_SERVER_URLS=http://old-host/   (comma separated old upload URLs to migrate)
     new webpack.DefinePlugin({
-      'process.env.HERON_VIEWER_URL': JSON.stringify(process.env.HERON_VIEWER_URL || '')
+      'process.env.HERON_UPLOAD_URL': JSON.stringify(process.env.HERON_UPLOAD_URL || ''),
+      'process.env.HERON_VIEWER_URL': JSON.stringify(process.env.HERON_VIEWER_URL || ''),
+      'process.env.HERON_LEGACY_SERVER_URLS': JSON.stringify(process.env.HERON_LEGACY_SERVER_URLS || ''),
     }),
     new HtmlWebpackPlugin({
       template: './src/app/index.html',

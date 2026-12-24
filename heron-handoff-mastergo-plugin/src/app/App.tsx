@@ -8,6 +8,12 @@ import Selector from '@pages/Selector';
 import Settings from '@pages/Settings';
 import Support from '@pages/Support';
 import {getSelectedPagedFrames, optionsToContents} from '@utils/frames';
+import {
+  DEFAULT_SERVER_URL,
+  DEFAULT_VIEWER_URL,
+  getLegacyServerUrls,
+  normalizeServerUrl
+} from '@utils/upload';
 
 import './assets/ds.css';
 import './assets/base.less';
@@ -92,11 +98,28 @@ class App extends React.Component<Props> {
           parent.postMessage({type: 'ui:set-settings', settings: slimGlobalData}, '*');
         } else {
           const mergedSettings = {...globalData, ...settings};
-          // Upgrade stale local-dev server URLs saved by older builds.
-          const legacyLocalServer = !mergedSettings.serverUrl ||
-            /^https?:\/\/(localhost|127\.0\.0\.1):5001\/?$/i.test(mergedSettings.serverUrl);
-          if (legacyLocalServer && globalData.serverUrl && globalData.serverUrl !== mergedSettings.serverUrl) {
-            mergedSettings.serverUrl = globalData.serverUrl;
+          const legacyServerUrls = getLegacyServerUrls();
+          let settingsChanged = false;
+
+          // Upgrade stale upload URLs saved by older builds (e.g. localhost:5001
+          // or an intranet HTTP server that the plugin webview cannot reach).
+          const savedServerUrl = settings.serverUrl ? normalizeServerUrl(settings.serverUrl) : '';
+          if (!savedServerUrl || legacyServerUrls.indexOf(savedServerUrl) >= 0) {
+            const nextServerUrl = globalData.serverUrl || DEFAULT_SERVER_URL;
+            if (mergedSettings.serverUrl !== nextServerUrl) {
+              mergedSettings.serverUrl = nextServerUrl;
+              settingsChanged = true;
+            }
+          }
+
+          // Old settings had no separate public viewer URL; fill it with the
+          // build-time default so generated links still point to the website.
+          if (!mergedSettings.viewerUrl) {
+            mergedSettings.viewerUrl = globalData.viewerUrl || DEFAULT_VIEWER_URL;
+            settingsChanged = true;
+          }
+
+          if (settingsChanged) {
             const slimSettings = {...mergedSettings};
             delete slimSettings.view;
             parent.postMessage({type: 'ui:set-settings', settings: slimSettings}, '*');

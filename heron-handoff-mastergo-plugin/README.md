@@ -42,14 +42,44 @@ npm install --legacy-peer-deps --registry=https://registry.npmmirror.com
 npm run build
 ```
 
-插件默认上传到 `http://localhost:5001/`。可以：
+插件默认上传到 `http://localhost:5001/`。在插件「设置 -> 上传设置」中可以分别配置：
 
-- 在插件「设置 -> 上传设置 -> 网站地址」中直接修改；
-- 或在构建时指定默认网站地址：
+- **上传地址**：插件发送上传请求的地址；
+- **查看链接地址**：上传完成后生成项目分享链接使用的地址。
+
+也可以在构建时通过环境变量指定默认值：
 
 ```bash
-HERON_VIEWER_URL=https://your-handoff-host/ npm run build
+# 公网 / HTTPS 部署：上传与链接使用同一个地址
+HERON_VIEWER_URL=https://handoff.example.com/ npm run build
+
+# 内网 HTTP + SSH 隧道：上传走本机隧道，链接仍指向内网网站
+HERON_UPLOAD_URL=http://127.0.0.1:15001/ \
+HERON_VIEWER_URL=http://your-server/ \
+HERON_LEGACY_SERVER_URLS=http://your-server/ \
+npm run build
 ```
+
+- `HERON_UPLOAD_URL`：上传接口地址（默认使用 `HERON_VIEWER_URL`，都未设置时为 `http://localhost:5001/`）；
+- `HERON_VIEWER_URL`：查看链接地址（默认与上传地址相同）；
+- `HERON_LEGACY_SERVER_URLS`：逗号分隔的旧上传地址，用于自动把用户本地保存的旧地址迁移到新的默认上传地址。
+
+### 内网 HTTP 访问：使用 SSH 隧道上传
+
+MasterGo 插件界面运行在受限的 WebView 中，直接请求内网 IP 的明文 HTTP 地址（例如 `http://192.168.x.x/`）时，可能被混合内容 / 私有网络策略拦截。`127.0.0.1` 属于安全上下文，可以通过本机 SSH 隧道转发到服务器的上传服务：
+
+```bash
+# 1. 启动本机隧道：127.0.0.1:15001 -> 服务器 127.0.0.1:8787（Node 上传服务）
+HERON_TUNNEL_HOST=root@your-server npm run tunnel
+
+# 2. 在插件项目中构建：上传走本机隧道，分享链接指向内网网站
+HERON_UPLOAD_URL=http://127.0.0.1:15001/ \
+HERON_VIEWER_URL=http://your-server/ \
+HERON_LEGACY_SERVER_URLS=http://your-server/ \
+npm run build
+```
+
+`scripts/tunnel.sh` 会带上 `ServerAliveInterval` 与 `ExitOnForwardFailure` 参数，断线后需要重新运行；也可以把它配置成 macOS LaunchAgent / systemd 服务保持常驻。服务器端 Node 服务需监听 `127.0.0.1:8787`（或通过 `HERON_TUNNEL_TARGET` 指定其它地址，例如 `127.0.0.1:80`）。
 
 ## 部署到服务器
 
@@ -68,7 +98,7 @@ cd heron-handoff-mastergo-plugin
 HERON_VIEWER_URL=https://handoff.example.com/ npm run build
 ```
 
-也可以让用户在插件设置里手动填写该 HTTPS 地址。请确保服务器允许跨域（服务已内置 CORS 响应头）并持久化 `DATA_DIR` 目录（例如挂载磁盘或使用反向代理转发）。
+只设置 `HERON_VIEWER_URL` 时，上传地址和查看链接地址都会使用该地址。也可以让用户在插件设置里分别手动填写上传地址和查看链接地址。如果服务器只能通过内网 HTTP 访问，请参考上文的「内网 HTTP 访问：使用 SSH 隧道上传」。请确保服务器允许跨域（服务已内置 CORS 响应头）并持久化 `DATA_DIR` 目录（例如挂载磁盘或使用反向代理转发）。
 
 ## 开发
 

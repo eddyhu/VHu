@@ -1,6 +1,6 @@
 import React, {createContext, useContext, useState} from 'react';
 import langs from '@lang/index';
-import {DEFAULT_SERVER_URL} from '@utils/upload';
+import {DEFAULT_SERVER_URL, DEFAULT_VIEWER_URL} from '@utils/upload';
 
 export interface IGlobalContext {
   globalData: {
@@ -18,6 +18,7 @@ export interface IGlobalContext {
     overrideRepeatedImages: boolean;
     exportWebP: boolean;
     serverUrl: string;
+    viewerUrl: string;
   };
   changeGlobalData: (property: string | any, value?: any) => void;
 }
@@ -37,7 +38,8 @@ const defaultGlobalContext: IGlobalContext = {
     imagesConvention: 1,
     overrideRepeatedImages: true,
     exportWebP: false,
-    serverUrl: DEFAULT_SERVER_URL
+    serverUrl: DEFAULT_SERVER_URL,
+    viewerUrl: DEFAULT_VIEWER_URL
   },
   changeGlobalData: () => {}
 };

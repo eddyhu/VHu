@@ -2,12 +2,13 @@
   "name": "heron-handoff-mastergo-plugin",
   "version": "1.0.0",
   "author": "Jun (MasterGo port)",
-  "description": "MasterGo plugin that exports a local Heron Handoff bundle (zip) for developers.",
+  "description": "MasterGo plugin that exports design handoff data and uploads it to the VHu / Heron Handoff website.",
   "license": "AGPL-3.0",
   "scripts": {
     "build": "NODE_OPTIONS=--openssl-legacy-provider node node_modules/.bin/webpack --mode=production",
     "dev": "NODE_OPTIONS=--openssl-legacy-provider node node_modules/.bin/webpack --mode=development --watch",
-    "prettier:format": "prettier --write 'src/**/*.{js,jsx,ts,tsx,css,json}' "
+    "prettier:format": "prettier --write 'src/**/*.{js,jsx,ts,tsx,css,json}' ",
+    "tunnel": "bash scripts/tunnel.sh"
   },
   "dependencies": {
     "classnames": "^2.2.6",

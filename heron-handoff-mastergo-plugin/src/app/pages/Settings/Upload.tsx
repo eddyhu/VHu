@@ -1,22 +1,37 @@
 import React, {useEffect, useState} from 'react';
 import {withGlobalContextConsumer, withTranslation} from '@app/context';
 import {changeSettingsAndNotifyBackground} from '@utils/helper';
-import {DEFAULT_SERVER_URL, normalizeServerUrl} from '@utils/upload';
+import {DEFAULT_SERVER_URL, DEFAULT_VIEWER_URL, normalizeServerUrl} from '@utils/upload';
 
 const Upload = ({globalData, changeGlobalData, t}) => {
-  const currentUrl = globalData.serverUrl || DEFAULT_SERVER_URL;
-  const [value, setValue] = useState(currentUrl);
+  const currentServerUrl = normalizeServerUrl(globalData.serverUrl || DEFAULT_SERVER_URL);
+  const currentViewerUrl = normalizeServerUrl(globalData.viewerUrl || DEFAULT_VIEWER_URL);
+  const [serverValue, setServerValue] = useState(currentServerUrl);
+  const [viewerValue, setViewerValue] = useState(currentViewerUrl);
 
   useEffect(() => {
-    setValue(currentUrl);
-  }, [currentUrl]);
+    setServerValue(currentServerUrl);
+  }, [currentServerUrl]);
 
-  const commit = () => {
-    const normalized = normalizeServerUrl(value);
-    setValue(normalized);
-    if (normalized !== currentUrl) {
+  useEffect(() => {
+    setViewerValue(currentViewerUrl);
+  }, [currentViewerUrl]);
+
+  const commitServer = () => {
+    const normalized = normalizeServerUrl(serverValue);
+    setServerValue(normalized);
+    if (normalized !== currentServerUrl) {
       changeGlobalData('serverUrl', normalized);
       changeSettingsAndNotifyBackground(globalData, {serverUrl: normalized});
+    }
+  };
+
+  const commitViewer = () => {
+    const normalized = normalizeServerUrl(viewerValue);
+    setViewerValue(normalized);
+    if (normalized !== currentViewerUrl) {
+      changeGlobalData('viewerUrl', normalized);
+      changeSettingsAndNotifyBackground(globalData, {viewerUrl: normalized});
     }
   };
 
@@ -35,16 +50,33 @@ const Upload = ({globalData, changeGlobalData, t}) => {
           name="serverUrl"
           type="text"
           className="input"
-          value={value}
+          value={serverValue}
           placeholder={DEFAULT_SERVER_URL}
-          onChange={e => setValue(e.target.value)}
-          onBlur={commit}
+          onChange={e => setServerValue(e.target.value)}
+          onBlur={commitServer}
           onKeyDown={handleKeyDown}
         />
       </div>
       <div className="form-item-helper">
         <label className="label" />
         <div className="helper">{t('server url hint')}</div>
+      </div>
+      <div className="form-item">
+        <label className="label">{t('viewer url')}</label>
+        <input
+          name="viewerUrl"
+          type="text"
+          className="input"
+          value={viewerValue}
+          placeholder={DEFAULT_VIEWER_URL}
+          onChange={e => setViewerValue(e.target.value)}
+          onBlur={commitViewer}
+          onKeyDown={handleKeyDown}
+        />
+      </div>
+      <div className="form-item-helper">
+        <label className="label" />
+        <div className="helper">{t('viewer url hint')}</div>
       </div>
     </div>
   );

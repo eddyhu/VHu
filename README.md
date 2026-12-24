@@ -53,13 +53,20 @@ npm run build
 3. 运行插件，选择需要上传的 Frame，点击「开始生成并上传」。
 4. 完成后会显示在线查看地址，可直接打开、复制或发送给团队。
 
-插件默认上传到 `http://localhost:5001/`。可在插件「设置 -> 上传设置 -> 网站地址」中修改，或在构建时指定：
+插件默认上传到 `http://localhost:5001/`。可在插件「设置 -> 上传设置」中分别修改「上传地址」和「查看链接地址」，或在构建时指定：
 
 ```bash
+# 公网 / HTTPS 部署：上传和查看链接都使用该地址
 HERON_VIEWER_URL=https://your-handoff-host/ npm run build
+
+# 内网 HTTP 部署：上传走本机 SSH 隧道，查看链接指向内网网站
+HERON_UPLOAD_URL=http://127.0.0.1:15001/ \
+HERON_VIEWER_URL=http://your-server/ \
+HERON_LEGACY_SERVER_URLS=http://your-server/ \
+npm run build
 ```
 
-更详细的说明见 [`heron-handoff-mastergo-plugin/README.md`](./heron-handoff-mastergo-plugin/README.md)。
+MasterGo 插件 WebView 可能拦截对内网明文 HTTP 地址的请求，此时可以在运行 MasterGo 的电脑上启动 SSH 隧道（`HERON_TUNNEL_HOST=root@your-server npm run tunnel`），让插件通过 `127.0.0.1:15001` 上传。更详细的说明见 [`heron-handoff-mastergo-plugin/README.md`](./heron-handoff-mastergo-plugin/README.md)。
 
 ## 部署
 
@@ -76,7 +83,8 @@ HOST=0.0.0.0 PORT=8080 DATA_DIR=/var/lib/heron-handoff npm run serve
 - 使用 Nginx（或其它反向代理）监听 80 / 443 端口并代理到 Node 服务；
 - 将 `DATA_DIR` 指向独立的数据盘 / 持久化目录，并定期备份；
 - 上传请求体较大，反向代理需放宽 `client_max_body_size`（例如 `500m`）；
-- 用 HTTPS 域名构建 MasterGo 插件：`HERON_VIEWER_URL=https://handoff.example.com/ npm run build`，或在插件设置中填写该地址。
+- 用 HTTPS 域名构建 MasterGo 插件：`HERON_VIEWER_URL=https://handoff.example.com/ npm run build`，或在插件设置中填写该地址；
+- 若只能通过内网 HTTP 访问，可使用 SSH 隧道上传（见插件 README 的「内网 HTTP 访问：使用 SSH 隧道上传」）。
 
 ## 开源协议与致谢
 

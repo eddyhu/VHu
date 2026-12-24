@@ -3,6 +3,7 @@ import {getFileMeta, handleWebPExportSettings, copySomething} from '@utils/helpe
 import {withGlobalContextConsumer, withTranslation} from '@app/context';
 import {
   DEFAULT_SERVER_URL,
+  DEFAULT_VIEWER_URL,
   normalizeServerUrl,
   createProject,
   uploadProjectFile,
@@ -23,6 +24,7 @@ const GeneratingModal = ({globalData, framesData, messageData, t}) => {
   const [copied, setCopied] = useState(false);
 
   const serverUrlRef = useRef(normalizeServerUrl(globalData.serverUrl || DEFAULT_SERVER_URL));
+  const viewerUrlRef = useRef(normalizeServerUrl(globalData.viewerUrl || DEFAULT_VIEWER_URL));
   const projectIdRef = useRef('');
   const payloadRef = useRef<any>(null);
   const totalRef = useRef(0);
@@ -112,7 +114,9 @@ const GeneratingModal = ({globalData, framesData, messageData, t}) => {
       };
 
       const serverUrl = normalizeServerUrl(globalData.serverUrl || DEFAULT_SERVER_URL);
+      const viewerUrl = normalizeServerUrl(globalData.viewerUrl || DEFAULT_VIEWER_URL);
       serverUrlRef.current = serverUrl;
+      viewerUrlRef.current = viewerUrl;
 
       setPercentageText(6, 'uploading data');
       const project = await createProject(serverUrl, fileData.name || '未命名项目');
@@ -177,7 +181,10 @@ const GeneratingModal = ({globalData, framesData, messageData, t}) => {
   const finalizeProject = async () => {
     const serverUrl = serverUrlRef.current;
     const result = await finishProject(serverUrl, projectIdRef.current);
-    const url = resolveProjectUrl(serverUrl, result.url || `/p/${projectIdRef.current}/`);
+    // Project links must point to the public viewer address, not the upload
+    // endpoint (which may be a local SSH tunnel).
+    const publicUrl = viewerUrlRef.current || serverUrl;
+    const url = resolveProjectUrl(publicUrl, result.url || `/p/${projectIdRef.current}/`);
     setCurrentFileName('');
     setPercentage(100);
     setButtonText('over');
