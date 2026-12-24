@@ -1,6 +1,6 @@
 {
   "en": {
-    "welcome title": "This plugin can help you export developer handoff files with design specs.",
+    "welcome title": "Weijia Design Center helps you export developer handoff files with design specs.",
     "learn more": "Learn more",
     "help link": "https://github.com/hallee9000/heron-handoff",
     "let's go": "Let's go",
@@ -62,7 +62,7 @@
     "viewer url": "Project URL"
   },
   "zh": {
-    "welcome title": "这是一个可以帮助你生成设计标注文件的插件，方便交付给开发。",
+    "welcome title": "微加设计中心可以帮助你生成设计标注文件，方便交付给开发。",
     "learn more": "了解更多",
     "help link": "https://docs.heronhq.com/zh-CN/handoff/designer",
     "let's go": "我们开始吧",

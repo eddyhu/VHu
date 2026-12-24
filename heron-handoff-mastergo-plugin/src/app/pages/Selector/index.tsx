@@ -110,7 +110,7 @@ const Selector = ({globalData, changeGlobalData, messageData, onNext, t}: Props)
           onExpand={handleExpand}
           checkedKeys={checkedKeys}
           onCheck={handleTreeOptionCheck}
-          showIcon={useNestedPages}
+          showIcon
           icon={TreeNodeIcon}
         />
       </div>

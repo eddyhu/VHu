@@ -34,7 +34,7 @@ const Welcome = ({isWaiting, messageData, onChecked, onWelcomed, t}: Props) => {
     !isWaiting && (
       <div className="welcome">
         <img src={welcome} />
-        <h2 className="type type--pos-xlarge-bold">Heron Handoff</h2>
+        <h2 className="type type--pos-xlarge-bold">微加设计中心</h2>
         <div className="welcome-introduction type type--pos-small-normal">
           {t('welcome title')}{' '}
           <a href={t('help link')} target="_blank">

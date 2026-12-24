@@ -43,7 +43,7 @@ class Header extends React.Component {
             }
             {frameName}
           </span> :
-          <span className="header-pagename">Heron Handoff</span>
+          <span className="header-pagename">微加设计中心</span>
         }
         <div className="header-operates">
           {

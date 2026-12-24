@@ -1,33 +1,408 @@
-.selector{
+.selector {
   display: flex;
   flex-direction: column;
   height: 100%;
   overflow: hidden;
-  .selector-tree{
+  color: #1f2937;
+  background: #f5f7fb;
+
+  .selector-header {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    min-height: 46px;
+    padding: 0 12px 0 14px;
+    background: #ffffff;
+    border-bottom: 1px solid #e9eef6;
+
+    .checkbox {
+      height: 30px;
+      padding: 0 4px;
+      .checkbox__label {
+        font-size: 12px;
+        font-weight: 600;
+        color: #475569;
+        &:before {
+          width: 14px;
+          height: 14px;
+          margin: 1px 8px 1px 1px;
+          border: 1.5px solid #cbd5e1;
+          border-radius: 4px;
+          background-color: #ffffff;
+          transition: background-color 0.16s ease, border-color 0.16s ease;
+        }
+      }
+      .checkbox__box:hover + label:before {
+        border-color: #60a5fa;
+      }
+      .checkbox__box:checked + label:before {
+        border: 1.5px solid #2563eb;
+        background-color: #2563eb;
+        background-position: 1px 1px;
+        background-size: 10px 10px;
+      }
+    }
+
+    .header-action {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      height: 28px;
+      margin-left: 4px;
+      padding: 0 7px;
+      border-radius: 7px;
+      color: #64748b;
+      font-size: 11px;
+      font-weight: 500;
+      line-height: 28px;
+      cursor: pointer;
+      transition: background-color 0.16s ease, color 0.16s ease;
+
+      &:hover {
+        color: #334155;
+        background-color: #f1f5f9;
+      }
+
+      &-arrow {
+        width: 14px;
+        height: 14px;
+        margin-right: 0;
+        opacity: 0.55;
+      }
+
+      &-disabled {
+        opacity: 0.35;
+        cursor: default;
+
+        &:hover {
+          color: #64748b;
+          background-color: transparent;
+        }
+      }
+    }
+  }
+
+  .selector-tree {
     flex: 1;
     overflow: auto;
+    padding: 12px;
+    background:
+      radial-gradient(circle at top right, rgba(47, 125, 246, 0.07), transparent 46%),
+      #f5f7fb;
+    scrollbar-width: thin;
+    scrollbar-color: #cbd5e1 transparent;
+
+    &::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    &::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    &::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border: 2px solid #f5f7fb;
+      border-radius: 999px;
+    }
+
+    .rc-tree {
+      margin: 0;
+      border: none;
+      background: transparent;
+
+      &-focused:not(&-active-focused) {
+        border-color: transparent;
+      }
+
+      &-list-holder-inner {
+        gap: 6px;
+      }
+    }
+
+    .rc-tree .rc-tree-treenode {
+      position: relative;
+      display: flex;
+      align-items: center;
+      min-height: 40px;
+      margin: 0;
+      padding: 7px 10px;
+      font-size: 13px;
+      color: #344054;
+      background: #ffffff;
+      border: 1px solid #e6ebf3;
+      border-radius: 10px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+      transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+
+      &:hover {
+        background: #fbfdff;
+        border-color: #c9d8f2;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+      }
+
+      // Page / root rows: no indent unit in front of the node.
+      &:not(:has(> .rc-tree-indent)) {
+        min-height: 38px;
+        margin-top: 4px;
+        color: #1e40af;
+        font-weight: 600;
+        background: linear-gradient(135deg, #f0f6ff 0%, #e8f1ff 100%);
+        border-color: #d6e4ff;
+        box-shadow: none;
+
+        &:first-child {
+          margin-top: 0;
+        }
+
+        .rc-tree-title {
+          font-weight: 600;
+        }
+      }
+
+      &.rc-tree-treenode-checkbox-checked {
+        color: #1d4ed8;
+        background: #f2f7ff;
+        border-color: #a9c8ff;
+        box-shadow: 0 2px 8px rgba(37, 99, 235, 0.1);
+
+        .rc-tree-title {
+          font-weight: 600;
+        }
+      }
+
+      .rc-tree-indent {
+        display: inline-flex;
+        flex: 0 0 12px;
+        align-items: stretch;
+        width: 12px;
+        height: 20px;
+        margin-right: 4px;
+        align-self: center;
+      }
+
+      .rc-tree-indent-unit {
+        display: block;
+        width: 8px;
+        height: 100%;
+        margin-left: 4px;
+        padding-left: 0;
+        border-left: 1.5px solid #dbe4f0;
+      }
+
+      span.rc-tree-switcher {
+        position: relative;
+        flex: 0 0 20px;
+        width: 20px;
+        height: 20px;
+        margin-right: 3px;
+        background-image: none !important;
+        border-radius: 6px;
+        transition: background-color 0.16s ease;
+
+        &:hover {
+          background-color: rgba(47, 125, 246, 0.1);
+        }
+
+        &::before {
+          content: '';
+          position: absolute;
+          left: 7px;
+          top: 6px;
+          width: 6px;
+          height: 6px;
+          border-right: 1.7px solid #64748b;
+          border-bottom: 1.7px solid #64748b;
+          transform: rotate(-45deg);
+          transition: transform 0.16s ease, border-color 0.16s ease;
+        }
+
+        &.rc-tree-switcher_open {
+          transform: none;
+          &::before {
+            top: 4px;
+            transform: rotate(45deg);
+          }
+        }
+
+        &.rc-tree-switcher_close {
+          transform: none;
+        }
+
+        &.rc-tree-switcher-noop {
+          &:hover {
+            background-color: transparent;
+          }
+          &::before {
+            display: none;
+          }
+        }
+      }
+
+      span.rc-tree-iconEle {
+        display: inline-flex;
+        flex: 0 0 18px;
+        align-items: center;
+        justify-content: center;
+        width: 18px;
+        height: 18px;
+        margin-right: 7px;
+        color: #94a3b8;
+
+        svg {
+          display: block;
+          width: 15px;
+          height: 15px;
+        }
+      }
+
+      &:not(:has(> .rc-tree-indent)) span.rc-tree-iconEle,
+      &.rc-tree-treenode-checkbox-checked span.rc-tree-iconEle {
+        color: #2563eb;
+      }
+
+      span.rc-tree-checkbox {
+        position: relative;
+        display: inline-block;
+        flex: 0 0 18px;
+        width: 18px;
+        height: 18px;
+        margin: 0 8px 0 0;
+        border: 1.5px solid #cbd5e1;
+        border-radius: 5px;
+        background-color: #ffffff;
+        background-image: none !important;
+        box-shadow: none;
+        transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+
+        &:hover {
+          border-color: #60a5fa;
+        }
+
+        &.rc-tree-checkbox-checked {
+          border-color: #2563eb;
+          background-color: #2563eb;
+          box-shadow: 0 2px 5px rgba(37, 99, 235, 0.28);
+
+          &::after {
+            content: '';
+            position: absolute;
+            left: 5px;
+            top: 1.5px;
+            width: 4px;
+            height: 8px;
+            border: solid #ffffff;
+            border-width: 0 2px 2px 0;
+            transform: rotate(45deg);
+          }
+        }
+
+        &.rc-tree-checkbox-indeterminate {
+          display: inline-block;
+          border-color: #2563eb;
+          background-color: #2563eb;
+          box-shadow: 0 2px 5px rgba(37, 99, 235, 0.2);
+
+          &::before {
+            content: '';
+            position: absolute;
+            left: 3.5px;
+            top: 6.5px;
+            display: block;
+            width: 8px;
+            height: 2px;
+            border-radius: 999px;
+            background-color: #ffffff;
+          }
+        }
+      }
+
+      .rc-tree-node-content-wrapper {
+        display: flex;
+        flex: 1;
+        align-items: center;
+        min-width: 0;
+        margin: 0;
+        padding: 0;
+        line-height: 20px;
+        color: inherit;
+        overflow: hidden;
+
+        .rc-tree-title {
+          display: block;
+          overflow: hidden;
+          white-space: nowrap;
+          text-overflow: ellipsis;
+          font-weight: 500;
+        }
+      }
+    }
   }
-  .selector-actions{
-    padding: 8px 12px;
-    border-top: 1px solid #F3F3F3;
-    .actions-error{
+
+  .selector-actions {
+    padding: 10px 12px 12px;
+    background: #ffffff;
+    border-top: 1px solid #e9eef6;
+    box-shadow: 0 -6px 18px rgba(15, 23, 42, 0.04);
+
+    .actions-error {
       width: 100%;
       margin-bottom: 8px;
-      padding: 4px 8px;
-      color: #e23008;
-      background-color: #ffe9e2;
-      border-radius: 6px;
+      padding: 7px 10px;
+      color: #b42318;
+      font-size: 11px;
+      background-color: #fef3f2;
+      border: 1px solid #fecdca;
+      border-radius: 8px;
     }
+
     .buttons {
       display: flex;
+      align-items: center;
       justify-content: space-between;
-      >span {
-        display: flex;
+      gap: 12px;
+
+      > span {
+        display: inline-flex;
         align-items: center;
-        gap: 4px;
+        gap: 6px;
+        height: 34px;
+        padding: 0 10px;
+        border-radius: 8px;
+        color: #475569;
+        font-size: 12px;
+        font-weight: 500;
         cursor: pointer;
-        &:hover{
-          color: #333;
+        transition: background-color 0.16s ease, color 0.16s ease;
+
+        &:hover {
+          color: #1e293b;
+          background-color: #f1f5f9;
+        }
+      }
+
+      .button--primary {
+        height: 36px;
+        padding: 0 22px;
+        border: 0;
+        border-radius: 9px;
+        color: #ffffff;
+        font-size: 12px;
+        font-weight: 600;
+        background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+        box-shadow: 0 4px 12px rgba(37, 99, 235, 0.28);
+        cursor: pointer;
+        transition: transform 0.12s ease, box-shadow 0.16s ease, filter 0.16s ease;
+
+        &:hover {
+          filter: brightness(1.04);
+          box-shadow: 0 6px 16px rgba(37, 99, 235, 0.34);
+        }
+
+        &:enabled:active {
+          border: 0;
+          transform: translateY(1px);
+          box-shadow: 0 2px 6px rgba(37, 99, 235, 0.24);
         }
       }
     }
