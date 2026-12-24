@@ -1,5 +1,18 @@
-body {
+// MasterGo may host the plugin WebView in a dark themed container. Always
+// paint an explicit light surface and dark text so the UI stays readable
+// regardless of the host theme.
+html,
+body,
+#react-page {
+  width: 100%;
+  height: 100%;
+  background-color: #ffffff !important;
+  color-scheme: light;
+}
+
+html body {
   margin: 0;
+  color: #1f1f1f !important;
   font-family: "NotoSans", "PingFang SC", "PingFang", "Helvetica Neue", Helvetica, Arial, sans-serif;
   font-size: 13px;
   font-weight: normal;
@@ -10,6 +23,11 @@ body {
 a{
   text-decoration: none;
   color: #18a0fb;
+}
+
+.select option {
+  color: #1f1f1f;
+  background-color: #ffffff;
 }
 
 .hide{
