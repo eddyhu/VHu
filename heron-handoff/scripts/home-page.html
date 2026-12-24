@@ -28,6 +28,17 @@
       transform-origin: 0 0;
       will-change: transform;
     }
+    .snap-guides {
+      position: absolute; inset: 0; overflow: hidden;
+      pointer-events: none; z-index: 10;
+    }
+    .snap-guide {
+      position: absolute;
+      background: #ff4d9d;
+      box-shadow: 0 0 0 .5px rgba(255,77,157,.55), 0 0 6px rgba(255,77,157,.55);
+    }
+    .snap-guide.x { width: 1px; transform: translateX(-.5px); }
+    .snap-guide.y { height: 1px; transform: translateY(-.5px); }
     .frame-item {
       position: absolute;
       background: #ffffff;
@@ -306,6 +317,7 @@
 <body>
   <div id="viewport" class="viewport">
     <div id="world" class="world"></div>
+    <div id="snap-guides" class="snap-guides" aria-hidden="true"></div>
   </div>
 
   <header class="topbar">
@@ -367,6 +379,7 @@
       var projects = Array.isArray(window.__PROJECTS__) ? window.__PROJECTS__ : [];
       var viewport = document.getElementById('viewport');
       var world = document.getElementById('world');
+      var snapGuidesEl = document.getElementById('snap-guides');
       var empty = document.getElementById('empty');
       var emptyTitle = document.getElementById('empty-title');
       var emptyDesc = document.getElementById('empty-desc');
@@ -894,7 +907,7 @@
         editToggle.setAttribute('aria-pressed', state.editing ? 'true' : 'false');
         editToggle.title = state.editing ? '退出编辑模式' : '开启编辑模式：移动画板、删除项目';
         hintEl.textContent = state.editing
-          ? '编辑模式：拖动画板调整位置 · 点击画板右上角删除项目 · 拖动空白处平移'
+          ? '编辑模式：拖动画板自动吸附对齐 · 点击画板右上角删除项目 · 拖动空白处平移'
           : '拖动空白处平移 · 滚轮缩放 · 双击画板查看详细标注';
       }
 
@@ -916,6 +929,115 @@
       var dragOriginY = 0;
       var suppressClickUntil = 0;
       var frameDrag = null;
+      var SNAP_SCREEN_PX = 8;
+
+      function hideSnapGuides() {
+        snapGuidesEl.innerHTML = '';
+      }
+
+      function showSnapGuides(guides) {
+        if (!guides || !guides.length) {
+          hideSnapGuides();
+          return;
+        }
+        var v = state.view;
+        var k = v.k || 1;
+        // Extend the guide slightly past the aligned frames so it reads clearly.
+        var padWorld = 14 / k;
+        var fragment = document.createDocumentFragment();
+        guides.forEach(function (guide) {
+          var line = document.createElement('div');
+          line.className = 'snap-guide ' + guide.axis;
+          if (guide.axis === 'x') {
+            var y1 = v.y + (guide.min - padWorld) * k;
+            var y2 = v.y + (guide.max + padWorld) * k;
+            line.style.left = (v.x + guide.coord * k) + 'px';
+            line.style.top = y1 + 'px';
+            line.style.height = Math.max(1, y2 - y1) + 'px';
+          } else {
+            var x1 = v.x + (guide.min - padWorld) * k;
+            var x2 = v.x + (guide.max + padWorld) * k;
+            line.style.top = (v.y + guide.coord * k) + 'px';
+            line.style.left = x1 + 'px';
+            line.style.width = Math.max(1, x2 - x1) + 'px';
+          }
+          fragment.appendChild(line);
+        });
+        snapGuidesEl.innerHTML = '';
+        snapGuidesEl.appendChild(fragment);
+      }
+
+      function getSnappedPosition(item, rawX, rawY) {
+        var zoom = state.view.k || 1;
+        // Snap strength stays constant on screen: 8px at every zoom level.
+        var threshold = SNAP_SCREEN_PX / zoom;
+        var w = item._w;
+        var h = item._h;
+        var bestX = null;
+        var bestY = null;
+        var others = state.visibleItems || [];
+        for (var i = 0; i < others.length; i++) {
+          var other = others[i];
+          if (other === item || other.key === item.key) continue;
+          var ow = other._w;
+          var oh = other._h;
+
+          // X axis: align left / center / right with the other frame's edges & center.
+          var draggedX = [rawX, rawX + w / 2, rawX + w];
+          var otherX = [other.x, other.x + ow / 2, other.x + ow];
+          for (var a = 0; a < draggedX.length; a++) {
+            for (var b = 0; b < otherX.length; b++) {
+              var dx = otherX[b] - draggedX[a];
+              if (Math.abs(dx) <= threshold && (!bestX || Math.abs(dx) < Math.abs(bestX.delta))) {
+                bestX = {
+                  delta: dx,
+                  coord: otherX[b],
+                  otherMin: other.y,
+                  otherMax: other.y + oh
+                };
+              }
+            }
+          }
+
+          // Y axis: align top / middle / bottom with the other frame's edges & center.
+          var draggedY = [rawY, rawY + h / 2, rawY + h];
+          var otherY = [other.y, other.y + oh / 2, other.y + oh];
+          for (var c = 0; c < draggedY.length; c++) {
+            for (var d = 0; d < otherY.length; d++) {
+              var dy = otherY[d] - draggedY[c];
+              if (Math.abs(dy) <= threshold && (!bestY || Math.abs(dy) < Math.abs(bestY.delta))) {
+                bestY = {
+                  delta: dy,
+                  coord: otherY[d],
+                  otherMin: other.x,
+                  otherMax: other.x + ow
+                };
+              }
+            }
+          }
+        }
+
+        var nx = bestX ? rawX + bestX.delta : rawX;
+        var ny = bestY ? rawY + bestY.delta : rawY;
+        var guides = [];
+        if (bestX) {
+          guides.push({
+            axis: 'x',
+            coord: bestX.coord,
+            min: Math.min(ny, bestX.otherMin),
+            max: Math.max(ny + h, bestX.otherMax)
+          });
+        }
+        if (bestY) {
+          guides.push({
+            axis: 'y',
+            coord: bestY.coord,
+            min: Math.min(nx, bestY.otherMin),
+            max: Math.max(nx + w, bestY.otherMax)
+          });
+        }
+        return {x: nx, y: ny, guides: guides};
+      }
 
       viewport.addEventListener('pointerdown', function (e) {
         if (e.button !== 0) return;
@@ -955,13 +1077,18 @@
           var fdx = e.clientX - frameDrag.startX;
           var fdy = e.clientY - frameDrag.startY;
           if (Math.abs(fdx) + Math.abs(fdy) > 3) frameDrag.moved = true;
+          if (!frameDrag.moved) return;
           var zoom = state.view.k || 1;
-          var nx = Math.round(frameDrag.originLeft + fdx / zoom);
-          var ny = Math.round(frameDrag.originTop + fdy / zoom);
+          var rawX = Math.round(frameDrag.originLeft + fdx / zoom);
+          var rawY = Math.round(frameDrag.originTop + fdy / zoom);
+          var snapped = getSnappedPosition(frameDrag.item, rawX, rawY);
+          var nx = snapped.x;
+          var ny = snapped.y;
           frameDrag.item.x = nx;
           frameDrag.item.y = ny;
           frameDrag.el.style.left = nx + 'px';
           frameDrag.el.style.top = ny + 'px';
+          showSnapGuides(snapped.guides);
           return;
         }
         if (!dragging) return;
@@ -977,6 +1104,7 @@
         if (frameDrag) {
           var current = frameDrag;
           frameDrag = null;
+          hideSnapGuides();
           current.el.classList.remove('dragging');
           document.body.classList.remove('frame-dragging');
           if (current.moved) {
