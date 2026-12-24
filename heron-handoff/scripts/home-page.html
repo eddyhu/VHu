@@ -144,8 +144,39 @@
       color: inherit; text-decoration: none; flex: 0 0 auto;
     }
     .brand img { display: block; height: 28px; width: auto; }
-    .brand-divider { width: 1px; height: 20px; background: rgba(255,255,255,.14); }
+    .brand-divider { width: 1px; height: 20px; background: rgba(255,255,255,.14); flex: 0 0 auto; }
     .topbar-title { font-size: 14px; font-weight: 600; color: #dfe5f2; }
+    .project-switcher {
+      position: relative; display: flex; align-items: center;
+      width: 250px; height: 34px; flex: 0 1 auto; min-width: 0;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.06);
+      transition: border-color .16s ease, background .16s ease;
+    }
+    .project-switcher:hover { background: rgba(255,255,255,.1); }
+    .project-switcher:focus-within {
+      border-color: rgba(91,157,255,.7);
+      background: rgba(255,255,255,.1);
+    }
+    .project-switcher-icon {
+      position: absolute; left: 10px; top: 50%; transform: translateY(-50%);
+      color: #8f9bb5; pointer-events: none;
+    }
+    .project-switcher select {
+      appearance: none; -webkit-appearance: none;
+      width: 100%; height: 100%; min-width: 0;
+      padding: 0 30px 0 31px;
+      border: 0; outline: none; background: transparent;
+      color: #eef1f7; font-size: 13px; font-weight: 500;
+      cursor: pointer; text-overflow: ellipsis;
+    }
+    .project-switcher select option { background: #1a2030; color: #eef1f7; }
+    .project-switcher select:disabled { cursor: default; color: #7c879f; }
+    .project-switcher-arrow {
+      position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+      color: #8f9bb5; pointer-events: none;
+    }
     .topbar-space { flex: 1; }
     .topbar-search {
       position: relative; flex: 0 0 auto;
@@ -310,7 +341,8 @@
     @media (max-width: 720px) {
       .topbar { gap: 10px; padding: 0 12px; }
       .brand-divider, .topbar-title, .topbar-stats, .hint { display: none; }
-      .topbar-search input { width: 150px; }
+      .project-switcher { width: 168px; }
+      .topbar-search input { width: 130px; }
     }
   </style>
 </head>
@@ -325,11 +357,15 @@
       <img src="/logo.svg" alt="Heron Handoff" />
     </a>
     <span class="brand-divider"></span>
-    <span class="topbar-title">全部画板</span>
+    <div class="project-switcher" title="切换项目">
+      <svg class="project-switcher-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+      <select id="project-select" aria-label="切换项目"></select>
+      <svg class="project-switcher-arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+    </div>
     <span class="topbar-space"></span>
     <div class="topbar-search">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-      <input id="search" type="text" placeholder="搜索项目 / 页面 / 画板" autocomplete="off" spellcheck="false" />
+      <input id="search" type="text" placeholder="搜索当前项目的页面 / 画板" autocomplete="off" spellcheck="false" />
     </div>
     <span id="stats" class="topbar-stats"></span>
     <button id="edit-toggle" class="edit-toggle" type="button" aria-pressed="false" title="开启编辑模式：移动画板、删除项目">
@@ -388,6 +424,7 @@
       var zoomValueEl = document.getElementById('zoom-value');
       var hintEl = document.getElementById('hint');
       var editToggle = document.getElementById('edit-toggle');
+      var projectSelect = document.getElementById('project-select');
       var deleteModal = document.getElementById('delete-modal');
       var deleteModalMessage = document.getElementById('delete-modal-message');
       var deleteModalError = document.getElementById('delete-modal-error');
@@ -404,6 +441,7 @@
         view: {x: 0, y: 0, k: 1},
         bounds: null,
         query: '',
+        projectId: '',
         totalFrames: 0,
         positions: {},
         visibleItems: [],
@@ -457,13 +495,79 @@
       var initialFrames = buildFrames();
       var allFrames = initialFrames.frames;
       state.positions = initialFrames.positions;
-      state.totalFrames = allFrames.length;
+
+      function getProjectFrames(projectId) {
+        return allFrames.filter(function (item) {
+          return item.projectId === projectId;
+        });
+      }
+
+      function pickDefaultProjectId() {
+        var withFrames = projects.filter(function (project) {
+          return getProjectFrames(project.id).length > 0;
+        })[0];
+        var picked = withFrames || projects[0];
+        return picked ? picked.id : '';
+      }
+
+      function resolveInitialProjectId() {
+        var requested = '';
+        try {
+          requested = new URLSearchParams(window.location.search).get('project') || '';
+        } catch (err) {
+          requested = '';
+        }
+        if (requested && projects.some(function (project) { return project.id === requested; })) {
+          return requested;
+        }
+        return pickDefaultProjectId();
+      }
+
+      function updateProjectUrl() {
+        try {
+          var url = new URL(window.location.href);
+          if (state.projectId) {
+            url.searchParams.set('project', state.projectId);
+          } else {
+            url.searchParams.delete('project');
+          }
+          window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+        } catch (err) {
+          // ignore history errors
+        }
+      }
+
+      function renderProjectSwitcher() {
+        projectSelect.innerHTML = '';
+        if (!projects.length) {
+          var placeholder = document.createElement('option');
+          placeholder.value = '';
+          placeholder.textContent = '暂无项目';
+          projectSelect.appendChild(placeholder);
+          projectSelect.disabled = true;
+          return;
+        }
+        projectSelect.disabled = false;
+        projects.forEach(function (project) {
+          var option = document.createElement('option');
+          option.value = project.id;
+          option.textContent = (project.name || '未命名项目') + ' · ' +
+            getProjectFrames(project.id).length + ' 个画板';
+          projectSelect.appendChild(option);
+        });
+        projectSelect.value = state.projectId;
+      }
+
+      function updateProjectContext() {
+        state.totalFrames = getProjectFrames(state.projectId).length;
+      }
 
       function filterFrames(query) {
+        var frames = getProjectFrames(state.projectId);
         var q = (query || '').trim().toLowerCase();
-        if (!q) return allFrames.slice();
-        return allFrames.filter(function (item) {
-          return [item.name, item.projectName, item.pageName].join(' ').toLowerCase().indexOf(q) > -1;
+        if (!q) return frames;
+        return frames.filter(function (item) {
+          return [item.name, item.pageName].join(' ').toLowerCase().indexOf(q) > -1;
         });
       }
 
@@ -672,12 +776,15 @@
           return;
         }
         empty.classList.remove('hidden');
-        if (state.totalFrames === 0) {
+        if (!projects.length) {
           emptyTitle.textContent = '还没有上传过设计稿';
-          emptyDesc.innerHTML = '在 MasterGo 中运行 <strong>Heron Handoff</strong> 插件，选择 Frame 后上传，所有画板会自动平铺显示在这里。双击画板即可查看详细标注。';
+          emptyDesc.innerHTML = '在 MasterGo 中运行 <strong>Heron Handoff</strong> 插件，选择 Frame 后上传，画板会自动平铺显示在这里。双击画板即可查看详细标注。';
+        } else if (state.totalFrames === 0) {
+          emptyTitle.textContent = '该项目还没有画板';
+          emptyDesc.textContent = '在 MasterGo 插件中选择该目标项目并上传画板后，即可在这里查看。';
         } else {
           emptyTitle.textContent = '没有找到匹配的画板';
-          emptyDesc.textContent = '换一个关键词试试，或清空搜索框查看全部画板。';
+          emptyDesc.textContent = '换一个关键词试试，或清空搜索框查看当前项目的全部画板。';
         }
       }
 
@@ -689,7 +796,7 @@
         if (state.query && state.query.trim()) {
           statsEl.textContent = visibleCount + ' / ' + state.totalFrames + ' 个画板';
         } else {
-          statsEl.textContent = state.totalFrames + ' 个画板 · ' + projects.length + ' 个项目';
+          statsEl.textContent = state.totalFrames + ' 个画板';
         }
       }
 
@@ -818,6 +925,14 @@
 
       function persistAllPositions() {
         var positions = {};
+        // Keep saved positions of projects that are not currently visible;
+        // only the active project's laid-out frames have fresh coordinates.
+        Object.keys(state.positions).forEach(function (key) {
+          var pos = state.positions[key];
+          if (pos && Number.isFinite(Number(pos.x)) && Number.isFinite(Number(pos.y))) {
+            positions[key] = {x: Math.round(Number(pos.x)), y: Math.round(Number(pos.y))};
+          }
+        });
         allFrames.forEach(function (item) {
           if (Number.isFinite(item.x) && Number.isFinite(item.y)) {
             positions[item.key] = {x: Math.round(item.x), y: Math.round(item.y)};
@@ -880,7 +995,12 @@
               if (key.indexOf(projectId + '::') === 0) delete state.positions[key];
             });
             allFrames = buildFrames().frames;
-            state.totalFrames = allFrames.length;
+            if (!projects.some(function (project) { return project.id === projectId; })) {
+              state.projectId = pickDefaultProjectId();
+            }
+            updateProjectContext();
+            renderProjectSwitcher();
+            updateProjectUrl();
             state.deleting = false;
             state.pendingDelete = null;
             deleteConfirm.disabled = false;
@@ -1182,6 +1302,16 @@
       });
       document.getElementById('zoom-fit').addEventListener('click', fitView);
 
+      projectSelect.addEventListener('change', function () {
+        if (!projectSelect.value || projectSelect.value === state.projectId) return;
+        state.projectId = projectSelect.value;
+        state.query = '';
+        searchInput.value = '';
+        updateProjectContext();
+        updateProjectUrl();
+        render(true);
+      });
+
       var searchTimer = null;
       searchInput.addEventListener('input', function () {
         if (searchTimer) clearTimeout(searchTimer);
@@ -1195,7 +1325,11 @@
         applyView();
       });
 
-      // Initial render: fit all frames into the viewport.
+      // Initial render: show only the active project's frames, fitted into the viewport.
+      state.projectId = resolveInitialProjectId();
+      updateProjectContext();
+      renderProjectSwitcher();
+      updateProjectUrl();
       render(true);
     })();
   </script>
