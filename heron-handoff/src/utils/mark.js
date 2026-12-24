@@ -96,7 +96,8 @@ export const generateRects = (nodes, docRect, globalSettings) => {
       if (node.type==='COMPONENT') {
         closestComponentIndex = index
       } else if (node.type==='INSTANCE') {
-        const { name } = node.mainComponent
+        // Detached/remote instances may have no mainComponent metadata.
+        const name = (node.mainComponent && node.mainComponent.name) || node.name || ''
         // privte component, use it's closest component
         if (name.startsWith('_') || name.startsWith('.')) {
           // private instance directly in design, no parent component wrapped

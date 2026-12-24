@@ -297,29 +297,46 @@ const handleSpecialNode = (treeNode, node, type, convention) => {
       break;
     case 'INSTANCE':
       try {
-        const mainComponent: any = node.mainComponent;
+        let mainComponent: any = null;
+        try {
+          mainComponent = node.mainComponent;
+        } catch (err) {
+          // Detached/remote instances can throw when reading mainComponent.
+          console.warn('Could not read mainComponent for instance:', node && node.name, err);
+        }
         if (mainComponent) {
           const {id, ukey, key, description} = mainComponent;
           const {name, variantProperties} = getNameAndVariantsProperties(mainComponent);
           treeNode.variantProperties = variantProperties;
           treeNode.mainComponent = {
-            id,
-            name: getConventionName(name || mainComponent.name, convention),
+            id: id || '',
+            name: getConventionName(name || mainComponent.name || '', convention) || '',
             key: ukey || key || '',
             description: description || ''
           };
         } else {
-          // Remote/detached instances may have no mainComponent
+          // Remote/detached instances may have no mainComponent. Always emit a
+          // fallback object: the viewer expects `mainComponent` to exist.
           treeNode.variantProperties = normalizeVariantProperties(node.variantProperties);
           treeNode.mainComponent = {
             id: '',
-            name: getConventionName(node.name, convention),
+            name: getConventionName(node.name || '', convention) || '',
             key: '',
             description: ''
           };
         }
       } catch (err) {
         console.warn('Skipped non-critical node metadata issue:', node && node.name, err);
+        try {
+          treeNode.mainComponent = {
+            id: '',
+            name: getConventionName(node.name || '', convention) || '',
+            key: '',
+            description: ''
+          };
+        } catch (fallbackErr) {
+          treeNode.mainComponent = {id: '', name: `${(node && node.name) || ''}`, key: '', description: ''};
+        }
       }
       break;
   }

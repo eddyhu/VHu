@@ -148,9 +148,16 @@ class Canvas extends React.Component {
       if (node.type==='COMPONENT') {
         const { name, description } = node
         closestComponent = { name, description, variantProperties }
+      } else if (node.type==='INSTANCE') {
+        // Detached/remote instances may have no mainComponent metadata.
+        const { name, description } = node.mainComponent || {}
+        closestComponent = {
+          name: name || node.name || '',
+          description: description || '',
+          variantProperties
+        }
       } else {
-        const { name, description } = node.mainComponent
-        closestComponent = { name, description, variantProperties }
+        closestComponent = null
       }
     } else {
       closestComponent = null
