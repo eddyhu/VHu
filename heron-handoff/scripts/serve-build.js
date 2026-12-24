@@ -33,6 +33,7 @@ const BUILD_DIR = path.resolve(ROOT_DIR, process.env.BUILD_DIR || 'build');
 const DATA_DIR = path.resolve(ROOT_DIR, process.env.DATA_DIR || 'storage');
 const PROJECTS_DIR = path.join(DATA_DIR, 'projects');
 const HOME_PAGE_PATH = path.join(ROOT_DIR, 'scripts', 'home-page.html');
+const LAYOUT_PATH = path.join(DATA_DIR, 'canvas-layout.json');
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -104,6 +105,26 @@ const writeProject = (id, data) => {
   fs.writeFileSync(getProjectJsonPath(id), JSON.stringify(data, null, 2));
 };
 
+const frameKey = (projectId, frameId) => `${projectId}::${frameId}`;
+
+const readLayout = () => {
+  try {
+    const data = JSON.parse(fs.readFileSync(LAYOUT_PATH, 'utf8'));
+    return data && data.positions && typeof data.positions === 'object' && !Array.isArray(data.positions)
+      ? data.positions
+      : {};
+  } catch (err) {
+    return {};
+  }
+};
+
+const writeLayout = positions => {
+  fs.mkdirSync(DATA_DIR, {recursive: true});
+  const tmpPath = `${LAYOUT_PATH}.tmp`;
+  fs.writeFileSync(tmpPath, JSON.stringify({positions}, null, 2));
+  fs.renameSync(tmpPath, LAYOUT_PATH);
+};
+
 const listProjects = () => {
   let names = [];
   try {
@@ -135,7 +156,7 @@ const collectNodeSizes = (node, sizes) => {
   }
 };
 
-const buildProjectDetails = project => {
+const buildProjectDetails = (project, layoutPositions = readLayout()) => {
   const sizes = {};
   collectNodeSizes(project.fileData && project.fileData.document, sizes);
   const pagedFrames = project.pagedFrames || {};
@@ -146,13 +167,19 @@ const buildProjectDetails = project => {
       const size = sizes[frame.id] || {};
       const fileName = `${String(frame.id).replace(/:/g, '-')}.png`;
       frameCount += 1;
-      return {
+      const position = layoutPositions[frameKey(project.id, frame.id)];
+      const item = {
         id: frame.id,
         name: frame.name || '未命名画板',
         width: size.width || 1440,
         height: size.height || 900,
         image: `/p/${encodeURIComponent(project.id)}/data/${encodeURIComponent(fileName)}`
       };
+      if (position && Number.isFinite(position.x) && Number.isFinite(position.y)) {
+        item.x = position.x;
+        item.y = position.y;
+      }
+      return item;
     });
     return {
       id: pageId,
@@ -247,18 +274,47 @@ const injectViewerHtml = (project) => {
 
 const renderHomePage = projects => {
   const template = fs.readFileSync(HOME_PAGE_PATH, 'utf8');
-  const details = projects.map(buildProjectDetails);
+  const positions = readLayout();
+  const details = projects.map(project => buildProjectDetails(project, positions));
   return template.replace('/*__PROJECTS__*/[]', () => jsonStringForScript(details));
 };
 
 const handleApi = async (req, res, url) => {
   const {pathname} = url;
+  if (pathname === '/api/layout' && req.method === 'GET') {
+    return sendJson(res, 200, {positions: readLayout()});
+  }
+  if (pathname === '/api/layout' && req.method === 'PUT') {
+    const body = await readJsonBody(req);
+    const raw = body && body.positions;
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      return sendJson(res, 400, {error: 'Missing positions'});
+    }
+    const keys = Object.keys(raw);
+    if (keys.length > 20000) {
+      return sendJson(res, 400, {error: 'Too many positions'});
+    }
+    const positions = {};
+    keys.forEach(key => {
+      if (typeof key !== 'string' || key.length > 300) return;
+      const pos = raw[key];
+      if (!pos || typeof pos !== 'object') return;
+      const x = Number(pos.x);
+      const y = Number(pos.y);
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+      if (Math.abs(x) > 1e7 || Math.abs(y) > 1e7) return;
+      positions[key] = {x: Math.round(x), y: Math.round(y)};
+    });
+    writeLayout(positions);
+    return sendJson(res, 200, {ok: true, positions});
+  }
   if (pathname === '/api/projects' && req.method === 'GET') {
     const projects = listProjects();
     const withDetails = url.searchParams.get('details') === '1' || url.searchParams.get('details') === 'true';
+    const layoutPositions = withDetails ? readLayout() : {};
     return sendJson(res, 200, {
       projects: withDetails
-        ? projects.map(buildProjectDetails)
+        ? projects.map(project => buildProjectDetails(project, layoutPositions))
         : projects.map(project => ({
             id: project.id,
             name: project.name,
@@ -303,6 +359,23 @@ const handleApi = async (req, res, url) => {
       frameCount: existing.frameCount,
       url: `/p/${existing.id}/`
     });
+  }
+
+  if (action === '' && req.method === 'DELETE') {
+    if (!existing) {
+      return sendJson(res, 404, {error: 'Project not found'});
+    }
+    fs.rmSync(getProjectDir(id), {recursive: true, force: true});
+    const positions = readLayout();
+    let layoutChanged = false;
+    Object.keys(positions).forEach(key => {
+      if (key.indexOf(`${id}::`) === 0) {
+        delete positions[key];
+        layoutChanged = true;
+      }
+    });
+    if (layoutChanged) writeLayout(positions);
+    return sendJson(res, 200, {ok: true, id});
   }
 
   if (action === 'file' && req.method === 'PUT') {

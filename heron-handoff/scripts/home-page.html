@@ -88,6 +88,36 @@
     .frame-item.selected .frame-label {
       color: #7db1ff;
     }
+    body.edit-mode .frame-item { cursor: grab; }
+    .frame-item.dragging {
+      z-index: 4;
+      cursor: grabbing;
+      outline: var(--line-width-2, 2px) solid #5b9dff;
+      box-shadow: 0 20px 48px rgba(0,0,0,.55);
+    }
+    body.frame-dragging, body.frame-dragging * { cursor: grabbing !important; }
+    .frame-delete {
+      display: none;
+      position: absolute;
+      top: calc(8px * var(--inv-zoom, 1));
+      right: calc(8px * var(--inv-zoom, 1));
+      width: 28px; height: 28px;
+      align-items: center; justify-content: center;
+      padding: 0; border-radius: 50%;
+      border: 1px solid rgba(255,255,255,.2);
+      background: rgba(28,33,48,.92);
+      color: #dfe5f2;
+      cursor: pointer;
+      transform: scale(var(--inv-zoom, 1));
+      transform-origin: top right;
+      box-shadow: 0 4px 12px rgba(0,0,0,.38);
+      transition: background .14s ease, border-color .14s ease, color .14s ease;
+      z-index: 3;
+    }
+    body.edit-mode .frame-delete { display: flex; }
+    .frame-delete:hover, .frame-delete:focus-visible {
+      background: #d94343; border-color: #f06a6a; color: #fff; outline: none;
+    }
     .topbar {
       position: fixed; top: 0; left: 0; right: 0; height: 56px;
       display: flex; align-items: center; gap: 16px;
@@ -132,6 +162,34 @@
       flex: 0 0 auto;
       font-size: 12px; color: #8f99ae; white-space: nowrap;
     }
+    .edit-toggle {
+      display: inline-flex; align-items: center; gap: 8px;
+      height: 32px; padding: 0 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,.1);
+      background: rgba(255,255,255,.05);
+      color: #cfd6e6; font-size: 12px; font-weight: 500;
+      cursor: pointer; white-space: nowrap; flex: 0 0 auto;
+      transition: background .16s ease, border-color .16s ease, color .16s ease;
+    }
+    .edit-toggle:hover { background: rgba(255,255,255,.1); color: #fff; }
+    .edit-toggle.active {
+      background: rgba(47,125,246,.2);
+      border-color: rgba(91,157,255,.7);
+      color: #d9e7ff;
+    }
+    .edit-switch {
+      position: relative; width: 28px; height: 16px; border-radius: 999px;
+      background: rgba(255,255,255,.18); flex: 0 0 auto;
+      transition: background .16s ease;
+    }
+    .edit-switch-thumb {
+      position: absolute; left: 2px; top: 2px; width: 12px; height: 12px;
+      border-radius: 50%; background: #cfd6e6;
+      transition: transform .16s ease, background .16s ease;
+    }
+    .edit-toggle.active .edit-switch { background: #3d82f6; }
+    .edit-toggle.active .edit-switch-thumb { transform: translateX(12px); background: #fff; }
     .hint {
       position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
       padding: 8px 16px; border-radius: 999px;
@@ -188,6 +246,55 @@
     .empty-card h2 { margin: 0 0 12px; font-size: 20px; font-weight: 600; color: #f0f3fa; }
     .empty-card p { margin: 0; color: #919bb0; font-size: 13px; line-height: 1.9; }
     .empty-card strong { color: #cfd8ea; font-weight: 600; }
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 100;
+      display: flex; align-items: center; justify-content: center;
+      padding: 24px;
+      background: rgba(5,8,15,.64);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+    }
+    .modal-card {
+      width: min(420px, 100%);
+      padding: 24px;
+      border-radius: 16px;
+      background: #1a2030;
+      border: 1px solid rgba(255,255,255,.1);
+      box-shadow: 0 24px 64px rgba(0,0,0,.5);
+    }
+    .modal-icon {
+      width: 42px; height: 42px; margin-bottom: 16px;
+      display: flex; align-items: center; justify-content: center;
+      border-radius: 12px;
+      background: rgba(217,67,67,.16); color: #ff8585;
+    }
+    .modal-card h3 { margin: 0 0 8px; font-size: 17px; font-weight: 600; color: #f2f5fb; }
+    .modal-card p { margin: 0; font-size: 13px; line-height: 1.75; color: #9aa5bb; word-break: break-word; }
+    .modal-error { margin-top: 12px; font-size: 12px; line-height: 1.6; color: #ff8a8a; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 22px; }
+    .btn {
+      height: 34px; padding: 0 16px;
+      border-radius: 8px; border: 1px solid transparent;
+      font-size: 13px; font-weight: 500; cursor: pointer;
+      transition: background .14s ease, border-color .14s ease, color .14s ease;
+    }
+    .btn:disabled { opacity: .62; cursor: default; }
+    .btn-secondary {
+      background: rgba(255,255,255,.06);
+      border-color: rgba(255,255,255,.12);
+      color: #d5dceb;
+    }
+    .btn-secondary:hover:not(:disabled) { background: rgba(255,255,255,.1); color: #fff; }
+    .btn-danger { background: #d94343; color: #fff; }
+    .btn-danger:hover:not(:disabled) { background: #e55454; }
+    .toast {
+      position: fixed; top: 70px; left: 50%; transform: translateX(-50%);
+      padding: 9px 16px; border-radius: 8px;
+      background: rgba(165,42,42,.96); color: #fff;
+      font-size: 12px; white-space: nowrap;
+      box-shadow: 0 8px 24px rgba(0,0,0,.38);
+      z-index: 120;
+    }
     .hidden { display: none !important; }
     @media (max-width: 720px) {
       .topbar { gap: 10px; padding: 0 12px; }
@@ -213,7 +320,28 @@
       <input id="search" type="text" placeholder="搜索项目 / 页面 / 画板" autocomplete="off" spellcheck="false" />
     </div>
     <span id="stats" class="topbar-stats"></span>
+    <button id="edit-toggle" class="edit-toggle" type="button" aria-pressed="false" title="开启编辑模式：移动画板、删除项目">
+      <span>编辑</span>
+      <span class="edit-switch" aria-hidden="true"><span class="edit-switch-thumb"></span></span>
+    </button>
   </header>
+
+  <div id="delete-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title">
+    <div class="modal-card">
+      <div class="modal-icon">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>
+      </div>
+      <h3 id="delete-modal-title">删除项目？</h3>
+      <p id="delete-modal-message"></p>
+      <div id="delete-modal-error" class="modal-error hidden"></div>
+      <div class="modal-actions">
+        <button id="delete-cancel" class="btn btn-secondary" type="button">取消</button>
+        <button id="delete-confirm" class="btn btn-danger" type="button">删除项目</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status"></div>
 
   <div id="empty" class="empty hidden">
     <div class="empty-card">
@@ -223,7 +351,7 @@
     </div>
   </div>
 
-  <div class="hint">拖动空白处平移 · 滚轮缩放 · 双击画板查看详细标注</div>
+  <div id="hint" class="hint">拖动空白处平移 · 滚轮缩放 · 双击画板查看详细标注</div>
 
   <div class="zoom-controls" id="zoom-controls">
     <button id="zoom-out" type="button" title="缩小">−</button>
@@ -245,6 +373,14 @@
       var searchInput = document.getElementById('search');
       var statsEl = document.getElementById('stats');
       var zoomValueEl = document.getElementById('zoom-value');
+      var hintEl = document.getElementById('hint');
+      var editToggle = document.getElementById('edit-toggle');
+      var deleteModal = document.getElementById('delete-modal');
+      var deleteModalMessage = document.getElementById('delete-modal-message');
+      var deleteModalError = document.getElementById('delete-modal-error');
+      var deleteCancel = document.getElementById('delete-cancel');
+      var deleteConfirm = document.getElementById('delete-confirm');
+      var toastEl = document.getElementById('toast');
 
       var GAP_X = 140;
       var GAP_Y = 220;
@@ -255,8 +391,15 @@
         view: {x: 0, y: 0, k: 1},
         bounds: null,
         query: '',
-        totalFrames: 0
+        totalFrames: 0,
+        positions: {},
+        visibleItems: [],
+        editing: false,
+        pendingDelete: null,
+        deleting: false
       };
+      var toastTimer = null;
+      var layoutSaveQueue = Promise.resolve();
 
       function clamp(value, min, max) {
         return Math.max(min, Math.min(max, value));
@@ -267,14 +410,21 @@
           encodeURIComponent(String(frameId).replace(/:/g, '-') + '.png');
       }
 
-      function collectAllFrames() {
+      function buildFrames() {
         var list = [];
+        var savedPositions = {};
         projects.forEach(function (project) {
           var pages = Array.isArray(project.pages) ? project.pages : [];
           pages.forEach(function (page) {
             var frames = Array.isArray(page.frames) ? page.frames : [];
             frames.forEach(function (frame) {
+              var key = project.id + '::' + frame.id;
+              if (frame.x != null && frame.y != null &&
+                  Number.isFinite(Number(frame.x)) && Number.isFinite(Number(frame.y))) {
+                savedPositions[key] = {x: Math.round(Number(frame.x)), y: Math.round(Number(frame.y))};
+              }
               list.push({
+                key: key,
                 id: frame.id,
                 name: frame.name || '未命名画板',
                 width: Number(frame.width) || 1440,
@@ -288,10 +438,12 @@
             });
           });
         });
-        return list;
+        return {frames: list, positions: savedPositions};
       }
 
-      var allFrames = collectAllFrames();
+      var initialFrames = buildFrames();
+      var allFrames = initialFrames.frames;
+      state.positions = initialFrames.positions;
       state.totalFrames = allFrames.length;
 
       function filterFrames(query) {
@@ -335,12 +487,7 @@
         return {totalW: totalW, totalH: totalH};
       }
 
-      function layout(items, availW, availH) {
-        // 每个画板直接使用设计稿中的真实宽高，主画布整体缩放但不改变比例与相对大小。
-        items.forEach(function (item) {
-          item._w = Math.max(1, Math.round(Number(item.width) || 1));
-          item._h = Math.max(1, Math.round(Number(item.height) || 1));
-        });
+      function computeAutoRows(items, availW, availH) {
         if (!items.length) return {items: items, bounds: null};
 
         // Try several row widths and pick the arrangement that fills the
@@ -400,6 +547,57 @@
             maxX: totalW,
             maxY: y - GAP_Y
           }
+        };
+      }
+
+      function layout(items, availW, availH) {
+        // 每个画板直接使用设计稿中的真实宽高，主画布整体缩放但不改变比例与相对大小。
+        var positioned = [];
+        var autoItems = [];
+        items.forEach(function (item) {
+          item._w = Math.max(1, Math.round(Number(item.width) || 1));
+          item._h = Math.max(1, Math.round(Number(item.height) || 1));
+          var pos = state.positions[item.key];
+          if (pos && Number.isFinite(Number(pos.x)) && Number.isFinite(Number(pos.y))) {
+            item.x = Math.round(Number(pos.x));
+            item.y = Math.round(Number(pos.y));
+            positioned.push(item);
+          } else {
+            autoItems.push(item);
+          }
+        });
+        if (!items.length) return {items: items, bounds: null};
+
+        var autoLayout = autoItems.length ? computeAutoRows(autoItems, availW, availH) : null;
+        if (!positioned.length) {
+          return {items: items, bounds: autoLayout.bounds};
+        }
+
+        var minX = Infinity;
+        var minY = Infinity;
+        var maxX = -Infinity;
+        var maxY = -Infinity;
+        positioned.forEach(function (item) {
+          minX = Math.min(minX, item.x);
+          minY = Math.min(minY, item.y);
+          maxX = Math.max(maxX, item.x + item._w);
+          maxY = Math.max(maxY, item.y + item._h);
+        });
+        if (autoLayout) {
+          // 新增的、还没有手动摆放过的画板自动排到已摆放画板的下方，避免重叠。
+          var offsetX = minX;
+          var offsetY = maxY + GAP_Y;
+          autoItems.forEach(function (item) {
+            item.x = Math.round(item.x + offsetX);
+            item.y = Math.round(item.y + offsetY);
+          });
+          minX = Math.min(minX, autoLayout.bounds.minX + offsetX);
+          maxX = Math.max(maxX, autoLayout.bounds.maxX + offsetX);
+          maxY = Math.max(maxY, autoLayout.bounds.maxY + offsetY);
+        }
+        return {
+          items: items,
+          bounds: {minX: minX, minY: minY, maxX: maxX, maxY: maxY}
         };
       }
 
@@ -487,6 +685,8 @@
         el.className = 'frame-item';
         el.tabIndex = 0;
         el.dataset.href = item.href;
+        el.dataset.key = item.key;
+        el.__item = item;
         el.style.left = item.x + 'px';
         el.style.top = item.y + 'px';
         el.style.width = item._w + 'px';
@@ -499,6 +699,24 @@
         label.className = 'frame-label';
         label.textContent = item.name;
         el.appendChild(label);
+
+        var del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'frame-delete';
+        del.title = '删除项目：' + item.projectName;
+        del.setAttribute('aria-label', '删除项目 ' + item.projectName);
+        del.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>';
+        del.addEventListener('pointerdown', function (e) {
+          e.stopPropagation();
+        });
+        del.addEventListener('click', function (e) {
+          e.stopPropagation();
+          openDeleteModal(item);
+        });
+        del.addEventListener('dblclick', function (e) {
+          e.stopPropagation();
+        });
+        el.appendChild(del);
 
         var img = document.createElement('img');
         img.src = item.image;
@@ -518,6 +736,7 @@
         var vw = viewport.clientWidth || 1440;
         var vh = viewport.clientHeight || 900;
         var laidOut = layout(visible, Math.max(160, vw - 140), Math.max(160, vh - 188));
+        state.visibleItems = laidOut.items;
         state.bounds = laidOut.bounds;
         world.innerHTML = '';
         var fragment = document.createDocumentFragment();
@@ -534,6 +753,160 @@
         }
       }
 
+      function showToast(message) {
+        toastEl.textContent = message;
+        toastEl.classList.remove('hidden');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+          toastEl.classList.add('hidden');
+        }, 2800);
+      }
+
+      function updateBounds() {
+        var items = state.visibleItems || [];
+        if (!items.length) {
+          state.bounds = null;
+          return;
+        }
+        var minX = Infinity;
+        var minY = Infinity;
+        var maxX = -Infinity;
+        var maxY = -Infinity;
+        items.forEach(function (item) {
+          minX = Math.min(minX, item.x);
+          minY = Math.min(minY, item.y);
+          maxX = Math.max(maxX, item.x + item._w);
+          maxY = Math.max(maxY, item.y + item._h);
+        });
+        state.bounds = {minX: minX, minY: minY, maxX: maxX, maxY: maxY};
+      }
+
+      function saveLayout() {
+        var snapshot = {};
+        Object.keys(state.positions).forEach(function (key) {
+          var pos = state.positions[key];
+          snapshot[key] = {x: Math.round(pos.x), y: Math.round(pos.y)};
+        });
+        layoutSaveQueue = layoutSaveQueue
+          .catch(function () {})
+          .then(function () {
+            return fetch('/api/layout', {
+              method: 'PUT',
+              headers: {'Content-Type': 'application/json'},
+              body: JSON.stringify({positions: snapshot})
+            }).then(function (res) {
+              if (!res.ok) throw new Error('save failed');
+            });
+          })
+          .catch(function () {
+            showToast('画板位置保存失败，请检查网络后重试');
+          });
+      }
+
+      function persistAllPositions() {
+        var positions = {};
+        allFrames.forEach(function (item) {
+          if (Number.isFinite(item.x) && Number.isFinite(item.y)) {
+            positions[item.key] = {x: Math.round(item.x), y: Math.round(item.y)};
+          }
+        });
+        state.positions = positions;
+        saveLayout();
+      }
+
+      function openDeleteModal(item) {
+        if (state.deleting) return;
+        var count = 0;
+        allFrames.forEach(function (frame) {
+          if (frame.projectId === item.projectId) count += 1;
+        });
+        state.pendingDelete = {
+          projectId: item.projectId,
+          projectName: item.projectName,
+          frameCount: count
+        };
+        deleteModalMessage.textContent = '确定要删除项目「' + item.projectName + '」吗？该项目的 ' +
+          count + ' 个画板将一并删除，删除后无法恢复。';
+        deleteModalError.textContent = '';
+        deleteModalError.classList.add('hidden');
+        deleteConfirm.disabled = false;
+        deleteCancel.disabled = false;
+        deleteConfirm.textContent = '删除项目';
+        deleteModal.classList.remove('hidden');
+        deleteCancel.focus();
+      }
+
+      function closeDeleteModal() {
+        if (state.deleting) return;
+        deleteModal.classList.add('hidden');
+        state.pendingDelete = null;
+      }
+
+      function performDelete() {
+        var pending = state.pendingDelete;
+        if (!pending || state.deleting) return;
+        state.deleting = true;
+        deleteConfirm.disabled = true;
+        deleteCancel.disabled = true;
+        deleteConfirm.textContent = '删除中…';
+        deleteModalError.textContent = '';
+        deleteModalError.classList.add('hidden');
+        var projectId = pending.projectId;
+        fetch('/api/projects/' + encodeURIComponent(projectId), {method: 'DELETE'})
+          .then(function (res) {
+            return res.json().catch(function () { return {}; }).then(function (data) {
+              if (!res.ok) throw new Error(data.error || '删除项目失败，请稍后重试');
+              return data;
+            });
+          })
+          .then(function () {
+            projects = projects.filter(function (project) {
+              return project.id !== projectId;
+            });
+            Object.keys(state.positions).forEach(function (key) {
+              if (key.indexOf(projectId + '::') === 0) delete state.positions[key];
+            });
+            allFrames = buildFrames().frames;
+            state.totalFrames = allFrames.length;
+            state.deleting = false;
+            state.pendingDelete = null;
+            deleteConfirm.disabled = false;
+            deleteCancel.disabled = false;
+            deleteConfirm.textContent = '删除项目';
+            deleteModal.classList.add('hidden');
+            showToast('项目「' + pending.projectName + '」已删除');
+            render(true);
+          })
+          .catch(function (err) {
+            state.deleting = false;
+            deleteConfirm.disabled = false;
+            deleteCancel.disabled = false;
+            deleteConfirm.textContent = '删除项目';
+            deleteModalError.textContent = err.message || '删除项目失败，请稍后重试';
+            deleteModalError.classList.remove('hidden');
+          });
+      }
+
+      function setEditMode(enabled) {
+        state.editing = !!enabled;
+        document.body.classList.toggle('edit-mode', state.editing);
+        editToggle.classList.toggle('active', state.editing);
+        editToggle.setAttribute('aria-pressed', state.editing ? 'true' : 'false');
+        editToggle.title = state.editing ? '退出编辑模式' : '开启编辑模式：移动画板、删除项目';
+        hintEl.textContent = state.editing
+          ? '编辑模式：拖动画板调整位置 · 点击画板右上角删除项目 · 拖动空白处平移'
+          : '拖动空白处平移 · 滚轮缩放 · 双击画板查看详细标注';
+      }
+
+      editToggle.addEventListener('click', function () {
+        setEditMode(!state.editing);
+      });
+      deleteCancel.addEventListener('click', closeDeleteModal);
+      deleteConfirm.addEventListener('click', performDelete);
+      deleteModal.addEventListener('mousedown', function (e) {
+        if (e.target === deleteModal) closeDeleteModal();
+      });
+
       // --- Pan / zoom interactions ---
       var dragging = false;
       var moved = false;
@@ -542,10 +915,30 @@
       var dragOriginX = 0;
       var dragOriginY = 0;
       var suppressClickUntil = 0;
+      var frameDrag = null;
 
       viewport.addEventListener('pointerdown', function (e) {
         if (e.button !== 0) return;
         if (e.target.closest && e.target.closest('.zoom-controls')) return;
+        var frameEl = e.target.closest ? e.target.closest('.frame-item') : null;
+        if (state.editing && frameEl) {
+          var item = frameEl.__item;
+          if (!item) return;
+          e.preventDefault();
+          selectFrame(frameEl);
+          frameDrag = {
+            el: frameEl,
+            item: item,
+            startX: e.clientX,
+            startY: e.clientY,
+            originLeft: parseFloat(frameEl.style.left) || 0,
+            originTop: parseFloat(frameEl.style.top) || 0,
+            moved: false
+          };
+          frameEl.classList.add('dragging');
+          document.body.classList.add('frame-dragging');
+          return;
+        }
         dragging = true;
         moved = false;
         dragStartX = e.clientX;
@@ -558,6 +951,19 @@
       // Listen on window (instead of using pointer capture) so that a plain
       // click / double-click keeps its original target on the frame card.
       window.addEventListener('pointermove', function (e) {
+        if (frameDrag) {
+          var fdx = e.clientX - frameDrag.startX;
+          var fdy = e.clientY - frameDrag.startY;
+          if (Math.abs(fdx) + Math.abs(fdy) > 3) frameDrag.moved = true;
+          var zoom = state.view.k || 1;
+          var nx = Math.round(frameDrag.originLeft + fdx / zoom);
+          var ny = Math.round(frameDrag.originTop + fdy / zoom);
+          frameDrag.item.x = nx;
+          frameDrag.item.y = ny;
+          frameDrag.el.style.left = nx + 'px';
+          frameDrag.el.style.top = ny + 'px';
+          return;
+        }
         if (!dragging) return;
         var dx = e.clientX - dragStartX;
         var dy = e.clientY - dragStartY;
@@ -568,6 +974,18 @@
       });
 
       function endDrag() {
+        if (frameDrag) {
+          var current = frameDrag;
+          frameDrag = null;
+          current.el.classList.remove('dragging');
+          document.body.classList.remove('frame-dragging');
+          if (current.moved) {
+            suppressClickUntil = Date.now() + 250;
+            updateBounds();
+            persistAllPositions();
+          }
+          return;
+        }
         if (!dragging) return;
         dragging = false;
         viewport.classList.remove('grabbing');
@@ -599,6 +1017,7 @@
       });
 
       world.addEventListener('dblclick', function (e) {
+        if (state.editing) return;
         if (Date.now() < suppressClickUntil) return;
         var frame = e.target.closest ? e.target.closest('.frame-item') : null;
         if (frame && frame.dataset.href) {
@@ -607,11 +1026,18 @@
       });
 
       world.addEventListener('keydown', function (e) {
+        if (state.editing) return;
         if (e.key !== 'Enter' && e.key !== ' ') return;
         var frame = e.target.closest ? e.target.closest('.frame-item') : null;
         if (!frame || !frame.dataset.href) return;
         e.preventDefault();
         window.location.href = frame.dataset.href;
+      });
+
+      window.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && !deleteModal.classList.contains('hidden')) {
+          closeDeleteModal();
+        }
       });
 
       document.getElementById('zoom-in').addEventListener('click', function () {
