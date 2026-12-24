@@ -125,6 +125,23 @@ const writeLayout = positions => {
   fs.renameSync(tmpPath, LAYOUT_PATH);
 };
 
+// Projects created before source tracking have no `sources` array; fall back to
+// the document id stored in fileData so cross-file detection still works.
+const getProjectSources = project => {
+  const sources = (project && Array.isArray(project.sources) ? project.sources : [])
+    .map(entry => (typeof entry === 'string' ? {key: entry, prefix: ''} : entry))
+    .filter(entry => entry && entry.key);
+  // The project's original document was uploaded without a namespace prefix.
+  // Always represent it as a source (even when later merges added other files)
+  // so re-uploads of that same file update in place instead of being prefixed
+  // again and duplicated.
+  const docId = project && project.fileData && project.fileData.document && project.fileData.document.id;
+  if (docId && !sources.some(entry => `${entry.key}` === `${docId}`)) {
+    sources.unshift({key: `${docId}`, prefix: ''});
+  }
+  return sources;
+};
+
 const listProjects = () => {
   let names = [];
   try {
@@ -195,6 +212,132 @@ const buildProjectDetails = (project, layoutPositions = readLayout()) => {
     frameCount: project.frameCount != null ? project.frameCount : frameCount,
     url: `/p/${encodeURIComponent(project.id)}/`,
     pages
+  };
+};
+
+// ---- Merge helpers: append/update an upload into an existing project ----
+// MasterGo node ids are file-local, so the plugin namespaces ids when the
+// incoming source file differs from the project's current source. The server
+// simply merges by id: same id -> replace, new id -> append. This keeps
+// re-uploads of the same file updating in place while different files coexist.
+
+const mergeById = (existingItems, incomingItems, key = 'id') => {
+  const result = Array.isArray(existingItems) ? [...existingItems] : [];
+  const indexByKey = new Map(result.map((item, index) => [item && item[key], index]));
+  (Array.isArray(incomingItems) ? incomingItems : []).forEach(item => {
+    if (!item) return;
+    const key_ = item[key];
+    if (indexByKey.has(key_)) {
+      result[indexByKey.get(key_)] = item;
+    } else {
+      indexByKey.set(key_, result.length);
+      result.push(item);
+    }
+  });
+  return result;
+};
+
+const mergeDocumentTree = (existingDoc, incomingDoc) => {
+  if (!existingDoc) return incomingDoc;
+  if (!incomingDoc) return existingDoc;
+  const merged = {...existingDoc};
+  // Merge pages (CANVAS) by id; within a page merge frames/nodes by id.
+  const existingPages = Array.isArray(existingDoc.children) ? existingDoc.children : [];
+  const incomingPages = Array.isArray(incomingDoc.children) ? incomingDoc.children : [];
+  const pages = mergeById(existingPages, incomingPages.map(page => {
+    const existingPage = existingPages.find(p => p && p.id === page.id);
+    if (!existingPage) return page;
+    return {
+      ...existingPage,
+      ...page,
+      children: mergeById(existingPage.children, page.children)
+    };
+  }));
+  merged.children = pages;
+  return merged;
+};
+
+const mergePagedFrames = (existing, incoming) => {
+  const result = {...(existing || {})};
+  Object.keys(incoming || {}).forEach(pageId => {
+    const incomingPage = incoming[pageId] || {};
+    const existingPage = result[pageId];
+    if (!existingPage) {
+      result[pageId] = incomingPage;
+      return;
+    }
+    result[pageId] = {
+      ...existingPage,
+      ...incomingPage,
+      frames: mergeById(existingPage.frames, incomingPage.frames)
+    };
+  });
+  return result;
+};
+
+const mergeNestedFrames = (existing, incoming) => {
+  // Nested frames are a tree keyed by id; merge top-level entries by id and
+  // recurse into children so same-file re-uploads update in place.
+  const mergeNodes = (a, b) => {
+    const result = Array.isArray(a) ? [...a] : [];
+    const indexById = new Map(result.map((item, index) => [item && item.id, index]));
+    (Array.isArray(b) ? b : []).forEach(item => {
+      if (!item) return;
+      if (indexById.has(item.id)) {
+        const prev = result[indexById.get(item.id)];
+        result[indexById.get(item.id)] = {
+          ...prev,
+          ...item,
+          children: item.children ? mergeNodes(prev.children, item.children) : prev.children
+        };
+      } else {
+        indexById.set(item.id, result.length);
+        result.push(item);
+      }
+    });
+    return result;
+  };
+  return mergeNodes(existing, incoming);
+};
+
+const mergeStyles = (existing, incoming) => {
+  const result = {...(existing || {})};
+  Object.keys(incoming || {}).forEach(category => {
+    result[category] = mergeById(result[category], incoming[category]);
+  });
+  return result;
+};
+
+const countFrames = pagedFrames =>
+  Object.keys(pagedFrames || {}).reduce(
+    (sum, key) => sum + (((pagedFrames[key] || {}).frames) || []).length,
+    0
+  );
+
+const mergeProjectPayload = (existing, body) => {
+  const existingFileData = (existing && existing.fileData) || null;
+  const incomingFileData = body.fileData;
+  let fileData;
+  if (!existingFileData) {
+    fileData = incomingFileData;
+  } else {
+    fileData = {
+      ...existingFileData,
+      ...incomingFileData,
+      name: existingFileData.name || incomingFileData.name,
+      document: mergeDocumentTree(existingFileData.document, incomingFileData.document),
+      components: mergeById(existingFileData.components, incomingFileData.components),
+      exportSettings: mergeById(existingFileData.exportSettings, incomingFileData.exportSettings, 'fileName'),
+      styles: mergeStyles(existingFileData.styles, incomingFileData.styles)
+    };
+  }
+  const pagedFrames = mergePagedFrames(existing && existing.pagedFrames, body.pagedFrames);
+  const nestedFrames = mergeNestedFrames(existing && existing.nestedFrames, body.nestedFrames);
+  return {
+    fileData,
+    pagedFrames,
+    nestedFrames,
+    frameCount: countFrames(pagedFrames)
   };
 };
 
@@ -321,6 +464,7 @@ const handleApi = async (req, res, url) => {
             createdAt: project.createdAt,
             updatedAt: project.updatedAt,
             frameCount: project.frameCount,
+            sources: getProjectSources(project),
             url: `/p/${project.id}/`
           }))
     });
@@ -357,6 +501,7 @@ const handleApi = async (req, res, url) => {
       createdAt: existing.createdAt,
       updatedAt: existing.updatedAt,
       frameCount: existing.frameCount,
+      sources: getProjectSources(existing),
       url: `/p/${existing.id}/`
     });
   }
@@ -383,25 +528,51 @@ const handleApi = async (req, res, url) => {
     if (!body || typeof body !== 'object' || !body.fileData) {
       return sendJson(res, 400, {error: 'Missing fileData'});
     }
-    const pagedFrames = body.pagedFrames || {};
-    const frameCount = Object.keys(pagedFrames).reduce(
-      (sum, key) => sum + ((pagedFrames[key] && pagedFrames[key].frames) || []).length,
-      0
-    );
     const now = Date.now();
+    // merge=1 (or merging into a project that already has data) appends/updates
+    // frames by id instead of replacing the whole project.
+    const wantMerge = body.merge === true || body.merge === 1 || body.merge === '1';
+    const hasExistingData = !!(existing && existing.fileData);
+    let fileData, pagedFrames, nestedFrames, frameCount;
+    if (wantMerge && hasExistingData) {
+      const merged = mergeProjectPayload(existing, body);
+      fileData = merged.fileData;
+      pagedFrames = merged.pagedFrames;
+      nestedFrames = merged.nestedFrames;
+      frameCount = merged.frameCount;
+    } else {
+      fileData = body.fileData;
+      pagedFrames = body.pagedFrames || {};
+      nestedFrames = body.nestedFrames || [];
+      frameCount = countFrames(pagedFrames);
+    }
+    // Track source files (with the id namespace prefix used for each) so the
+    // plugin can keep re-uploads of the same file stable and avoid collisions
+    // between different design files merged into one project.
+    const sourceKey = body.sourceKey || (body.fileData && body.fileData.document && body.fileData.document.id) || '';
+    const sourcePrefix = typeof body.sourcePrefix === 'string' ? body.sourcePrefix.slice(0, 120) : '';
+    // Base the persisted source list on getProjectSources so the project's
+    // original (unprefixed) document is always recorded, even for projects
+    // created before source tracking or after earlier cross-file merges.
+    const sources = getProjectSources(existing);
+    if (sourceKey && !sources.some(entry => `${entry.key}` === `${sourceKey}`)) {
+      sources.push({key: sourceKey, prefix: sourcePrefix});
+    }
     const project = {
       ...existing,
       id,
       name: body.name || existing.name || '未命名项目',
-      fileData: body.fileData,
+      fileData,
       pagedFrames,
-      nestedFrames: body.nestedFrames || [],
-      settings: body.settings || {},
+      nestedFrames,
+      // On merge keep the project's existing display settings (first upload wins).
+      settings: (wantMerge && hasExistingData && existing.settings) || body.settings || (existing && existing.settings) || {},
       frameCount,
+      sources,
       updatedAt: now
     };
     writeProject(id, project);
-    return sendJson(res, 200, {ok: true, id, url: `/p/${id}/`});
+    return sendJson(res, 200, {ok: true, id, url: `/p/${id}/`, frameCount, sources});
   }
 
   if (action === 'asset' && req.method === 'PUT') {

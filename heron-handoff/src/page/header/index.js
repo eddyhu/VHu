@@ -4,6 +4,7 @@ import { FileText, Settings, HelpCircle, MessageCircle, ChevronLeft } from 'reac
 import Overlay from './Overlay'
 import SettingsPanel from './Settings'
 import Changelog from './Changelog'
+import ProjectSwitcher from './ProjectSwitcher'
 import './header.scss'
 
 class Header extends React.Component {
@@ -31,6 +32,7 @@ class Header extends React.Component {
           </span>
         }
         <span className="header-filename">{documentName}</span>
+        <ProjectSwitcher documentName={documentName}/>
         <span className="header-space"/>
         {
           this.hasNames() ?

@@ -6,11 +6,19 @@ import {
   DEFAULT_VIEWER_URL,
   normalizeServerUrl,
   createProject,
+  listProjects,
   uploadProjectFile,
   uploadAsset,
   finishProject,
   resolveProjectUrl
 } from '@utils/upload';
+import {
+  resolvePrefix,
+  namespaceFileData,
+  namespacePagedFrames,
+  namespaceNestedFrames,
+  namespaceAssetPath
+} from '@utils/namespace';
 
 import './generating-modal.less';
 
@@ -26,6 +34,7 @@ const GeneratingModal = ({globalData, framesData, messageData, t}) => {
   const serverUrlRef = useRef(normalizeServerUrl(globalData.serverUrl || DEFAULT_SERVER_URL));
   const viewerUrlRef = useRef(normalizeServerUrl(globalData.viewerUrl || DEFAULT_VIEWER_URL));
   const projectIdRef = useRef('');
+  const namespacePrefixRef = useRef('');
   const payloadRef = useRef<any>(null);
   const totalRef = useRef(0);
   const sentIndexRef = useRef(0);
@@ -93,11 +102,13 @@ const GeneratingModal = ({globalData, framesData, messageData, t}) => {
 
   const startUpload = async fileData => {
     try {
+      setErrorMessage('');
       const settings = {...globalData};
       delete settings.view;
       delete settings.imagesConvention;
       delete settings.overrideRepeatedImages;
       delete settings.serverUrl;
+      delete settings.uploadProjectId;
 
       const exportSettings = handleWebPExportSettings(fileData.exportSettings, globalData.exportWebP);
       const fileDataWithExports = {...fileData, exportSettings};
@@ -105,23 +116,46 @@ const GeneratingModal = ({globalData, framesData, messageData, t}) => {
       exportWebPRef.current = !!globalData.exportWebP;
       totalRef.current = getTotal(countData, settings.includeComponents);
 
-      payloadRef.current = {
-        name: fileData.name || '未命名项目',
-        fileData: fileDataWithExports,
-        pagedFrames,
-        nestedFrames,
-        settings
-      };
-
       const serverUrl = normalizeServerUrl(globalData.serverUrl || DEFAULT_SERVER_URL);
       const viewerUrl = normalizeServerUrl(globalData.viewerUrl || DEFAULT_VIEWER_URL);
       serverUrlRef.current = serverUrl;
       viewerUrlRef.current = viewerUrl;
 
       setPercentageText(6, 'uploading data');
-      const project = await createProject(serverUrl, fileData.name || '未命名项目');
-      projectIdRef.current = project.id;
-      await uploadProjectFile(serverUrl, project.id, payloadRef.current);
+
+      const sourceKey = `${(fileData.document && fileData.document.id) || ''}`;
+      const targetProjectId = `${globalData.uploadProjectId || ''}`;
+      let projectId = targetProjectId;
+      let prefix = '';
+      if (targetProjectId) {
+        // Merge into an existing project. Re-uploads of the same source file
+        // reuse its stored prefix; a new source file gets a fresh namespace so
+        // file-local ids cannot collide with other files in the project.
+        const projects = await listProjects(serverUrl);
+        const target = projects.find(project => project.id === targetProjectId);
+        if (!target) {
+          throw new Error('目标项目不存在，请返回重新选择 / Target project no longer exists, please go back and reselect');
+        }
+        prefix = resolvePrefix(target.sources || [], sourceKey);
+      } else {
+        const project = await createProject(serverUrl, fileData.name || '未命名项目');
+        projectId = project.id;
+      }
+      projectIdRef.current = projectId;
+      namespacePrefixRef.current = prefix;
+
+      payloadRef.current = {
+        // Keep the existing project name when merging.
+        name: targetProjectId ? undefined : fileData.name || '未命名项目',
+        fileData: namespaceFileData(fileDataWithExports, prefix),
+        pagedFrames: namespacePagedFrames(pagedFrames, prefix),
+        nestedFrames: namespaceNestedFrames(nestedFrames, prefix),
+        settings,
+        merge: !!targetProjectId,
+        sourceKey,
+        sourcePrefix: prefix
+      };
+      await uploadProjectFile(serverUrl, projectId, payloadRef.current);
 
       if (totalRef.current > 0) {
         sendMessage({type: 'ui:start-exporting'});
@@ -164,17 +198,18 @@ const GeneratingModal = ({globalData, framesData, messageData, t}) => {
     const {type, fileName, imgData} = message;
     const serverUrl = serverUrlRef.current;
     const projectId = projectIdRef.current;
+    const prefix = namespacePrefixRef.current;
     if (type === 'frame' || type === 'component') {
-      await uploadAsset(serverUrl, projectId, `data/${fileName}`, imgData);
+      await uploadAsset(serverUrl, projectId, namespaceAssetPath(`data/${fileName}`, prefix), imgData);
     } else if (type === 'exportSetting') {
       if (exportWebPRef.current) {
         const webpBlob = await exportWebP(imgData, fileName);
         if (webpBlob) {
           const {name} = getFileMeta(fileName);
-          await uploadAsset(serverUrl, projectId, `data/exports/${name}.webp`, webpBlob);
+          await uploadAsset(serverUrl, projectId, namespaceAssetPath(`data/exports/${name}.webp`, prefix), webpBlob);
         }
       }
-      await uploadAsset(serverUrl, projectId, `data/exports/${fileName}`, imgData);
+      await uploadAsset(serverUrl, projectId, namespaceAssetPath(`data/exports/${fileName}`, prefix), imgData);
     }
   };
 

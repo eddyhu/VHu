@@ -11,7 +11,6 @@ import {
 } from './helper';
 import {getTextNodeStyle} from './text';
 import {getFillStyle, getTextStyle, getEffectStyle, getGridStyle} from './style';
-import {handleError} from './export';
 
 interface FileData {
   isFromPlugin: boolean;
@@ -208,8 +207,7 @@ const handleCornerRadius = (treeNode, node) => {
       }
     }
   } catch (err) {
-    handleError(node);
-    console.log(err);
+    console.warn('Skipped non-critical node metadata issue:', node && node.name, err);
   }
 };
 
@@ -237,8 +235,7 @@ const handleStroke = (treeNode, node) => {
       treeNode.strokeDashes = node.strokeDashes;
     }
   } catch (err) {
-    handleError(node);
-    console.log(err);
+    console.warn('Skipped non-critical node metadata issue:', node && node.name, err);
   }
 };
 
@@ -295,8 +292,7 @@ const handleSpecialNode = (treeNode, node, type, convention) => {
         treeNode.key = node.ukey || node.key || '';
         treeNode.description = node.description || '';
       } catch (err) {
-        handleError(node);
-        console.log(err);
+        console.warn('Skipped non-critical node metadata issue:', node && node.name, err);
       }
       break;
     case 'INSTANCE':
@@ -323,8 +319,7 @@ const handleSpecialNode = (treeNode, node, type, convention) => {
           };
         }
       } catch (err) {
-        handleError(node);
-        console.log(err);
+        console.warn('Skipped non-critical node metadata issue:', node && node.name, err);
       }
       break;
   }

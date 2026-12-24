@@ -79,6 +79,11 @@ export const createProject = async (serverUrl: string, name: string) =>
     body: JSON.stringify({name})
   });
 
+export const listProjects = async (serverUrl: string): Promise<any[]> => {
+  const data = await request(serverUrl, 'api/projects');
+  return (data && Array.isArray(data.projects) && data.projects) || [];
+};
+
 export const uploadProjectFile = async (serverUrl: string, projectId: string, payload: any) =>
   request(serverUrl, `api/projects/${encodeURIComponent(projectId)}/file`, {
     method: 'PUT',

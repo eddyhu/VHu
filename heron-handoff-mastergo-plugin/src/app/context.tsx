@@ -19,6 +19,7 @@ export interface IGlobalContext {
     exportWebP: boolean;
     serverUrl: string;
     viewerUrl: string;
+    uploadProjectId: string;
   };
   changeGlobalData: (property: string | any, value?: any) => void;
 }
@@ -39,7 +40,8 @@ const defaultGlobalContext: IGlobalContext = {
     overrideRepeatedImages: true,
     exportWebP: false,
     serverUrl: DEFAULT_SERVER_URL,
-    viewerUrl: DEFAULT_VIEWER_URL
+    viewerUrl: DEFAULT_VIEWER_URL,
+    uploadProjectId: ''
   },
   changeGlobalData: () => {}
 };

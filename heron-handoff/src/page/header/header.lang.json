@@ -35,7 +35,10 @@
     "disable inspect in component": "Disable inspecting in component",
     "disable inspect in component tip": "You can't inspect inner if layer is a component.",
     "do not show style properties": "Don't show style properties",
-    "do not show style properties tip": "Only show style name and description."
+    "do not show style properties tip": "Only show style name and description.",
+    "switch project": "Switch project",
+    "loading projects": "Loading projects…",
+    "projects load failed": "Failed to load projects"
   },
   "zh": {
     "dealing with": "开始处理 {{name}} ……",
@@ -73,6 +76,9 @@
     "disable inspect in component": "不允许选中组件内部图层",
     "disable inspect in component tip": "勾选后，选择图层时选不到组件的内部。",
     "do not show style properties": "不展示样式详细属性",
-    "do not show style properties tip": "勾选后，在右边仅展示样式名和样式描述。"
+    "do not show style properties tip": "勾选后，在右边仅展示样式名和样式描述。",
+    "switch project": "切换项目",
+    "loading projects": "项目加载中…",
+    "projects load failed": "项目加载失败"
   }
 }

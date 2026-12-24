@@ -30,7 +30,12 @@
     "server url": "Upload URL",
     "server url hint": "Design data is uploaded to this address. If an intranet HTTP address is blocked by MasterGo, use a local SSH tunnel address such as http://127.0.0.1:15001/.",
     "viewer url": "Viewer link base",
-    "viewer url hint": "Base address used for project links opened by viewers, e.g. https://handoff.example.com/. Defaults to the upload URL."
+    "viewer url hint": "Base address used for project links opened by viewers, e.g. https://handoff.example.com/. Defaults to the upload URL.",
+    "target project": "Target project",
+    "new project": "New project",
+    "refresh projects": "Refresh",
+    "projects load failed": "Failed to load projects",
+    "target project hint": "Uploads merge into the selected project; otherwise a new project is created."
   },
   "zh": {
     "settings title": "设置",
@@ -63,6 +68,11 @@
     "server url": "上传地址",
     "server url hint": "设计稿数据会上传到该地址。如果内网 HTTP 地址被 MasterGo 拦截，请使用本机 SSH 隧道地址，例如 http://127.0.0.1:15001/。",
     "viewer url": "查看链接地址",
-    "viewer url hint": "生成项目分享链接时使用的网站地址，例如 https://handoff.example.com/；默认与上传地址相同。"
+    "viewer url hint": "生成项目分享链接时使用的网站地址，例如 https://handoff.example.com/；默认与上传地址相同。",
+    "target project": "目标项目",
+    "new project": "新建项目",
+    "refresh projects": "刷新",
+    "projects load failed": "项目列表加载失败",
+    "target project hint": "选择已有项目则合并上传，不选则新建项目。"
   }
 }

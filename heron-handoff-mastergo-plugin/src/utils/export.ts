@@ -1,11 +1,18 @@
 import {sendMessage, trimFilePath} from '../utils/helper';
 
-export const handleError = node => {
-  const errorMessage = node.name;
+// Only export failures (frame/slice/component image export) are fatal and
+// should be surfaced to the UI. Non-critical metadata issues found while
+// walking the document must not emit `bg:error`, otherwise the plugin shows a
+// failure screen even though parsing/uploading continues normally.
+export const reportExportError = (node, err) => {
+  const name = (node && node.name) || '';
+  const detail = (err && err.message) || (typeof err === 'string' ? err : '');
+  const zh = `图片导出失败：${name}${detail ? `（${detail}）` : ''}`;
+  const en = `Failed to export image ${name}${detail ? `: ${detail}` : ''}`;
   sendMessage({
     type: 'bg:error',
     message: {
-      errorMessage
+      errorMessage: `${zh} / ${en}`
     }
   });
   try {
@@ -51,8 +58,8 @@ export const exportFrame = async frameNode => {
       }
     });
   } catch (err) {
-    // console.log(err)
-    handleError(frameNode);
+    console.log(err);
+    reportExportError(frameNode, err);
   }
 };
 
@@ -85,7 +92,7 @@ export const exportSlice = async (exportNode, exportSettings, index) => {
     });
   } catch (err) {
     console.log(err);
-    handleError(exportNode);
+    reportExportError(exportNode, err);
   }
 };
 
@@ -111,7 +118,7 @@ export const exportComponent = async componentNode => {
       }
     });
   } catch (err) {
-    // console.log(err)
-    handleError(componentNode);
+    console.log(err);
+    reportExportError(componentNode, err);
   }
 };

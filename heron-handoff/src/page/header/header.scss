@@ -36,6 +36,35 @@
   .header-space{
     flex: 1;
   }
+  .header-project-switcher{
+    display: flex;
+    align-items: center;
+    margin-left: 4px;
+    select{
+      max-width: 220px;
+      height: 26px;
+      padding: 0 6px;
+      border: 1px solid $white-16;
+      border-radius: 4px;
+      background: $black-2;
+      color: $white-85;
+      font-size: 12px;
+      cursor: pointer;
+      outline: none;
+      transition: border-color 0.2s;
+      &:hover{
+        border-color: $white-36;
+      }
+      &:disabled{
+        cursor: default;
+        color: $white-36;
+      }
+      option{
+        background: $black-2;
+        color: $white-85;
+      }
+    }
+  }
   .header-filename{
     padding: 0 10px;
     font-weight: bold;

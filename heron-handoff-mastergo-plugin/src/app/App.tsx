@@ -87,6 +87,9 @@ class App extends React.Component<Props> {
       }
       if (type === 'bg:error') {
         this.setState({error: (message && message.errorMessage) || 'Unknown error'});
+      } else if (type === 'bg:document-got' || type === 'bg:frames-got') {
+        // A new parsing/upload pass started; clear any previous error banner.
+        if (this.state.error) this.setState({error: ''});
       }
       if (type === 'bg:settings-got') {
         const {settings} = message || {};
