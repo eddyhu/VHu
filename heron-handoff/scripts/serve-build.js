@@ -11,6 +11,8 @@
  *   - API used by the MasterGo plugin:
  *       GET  /api/projects
  *       POST /api/projects                    { name } -> { id, url }
+ *       PUT  /api/projects/:id                { name } -> rename project
+ *       DELETE /api/projects/:id              -> delete project and its layout positions
  *       PUT  /api/projects/:id/file           project JSON payload
  *       PUT  /api/projects/:id/asset?path=... raw image bytes
  *       POST /api/projects/:id/finish         -> { id, url }
@@ -152,7 +154,7 @@ const listProjects = () => {
   return names
     .filter(safeProjectId)
     .map(id => readProject(id))
-    .filter(project => project && project.fileData)
+    .filter(project => project && project.id)
     .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
 };
 
@@ -472,11 +474,17 @@ const handleApi = async (req, res, url) => {
 
   if (pathname === '/api/projects' && req.method === 'POST') {
     const body = await readJsonBody(req);
-    const name = String((body && body.name) || '未命名项目').slice(0, 200);
+    const name = String((body && body.name) || '').trim();
+    if (!name) {
+      return sendJson(res, 400, {error: '项目名称不能为空'});
+    }
+    if (name.length > 100) {
+      return sendJson(res, 400, {error: '项目名称不能超过 100 个字符'});
+    }
     const id = `${Date.now().toString(36)}${crypto.randomBytes(3).toString('hex')}`;
     const now = Date.now();
     writeProject(id, {id, name, createdAt: now, updatedAt: now, frameCount: 0});
-    return sendJson(res, 201, {id, name, url: `/p/${id}/`});
+    return sendJson(res, 201, {id, name, url: `/p/${id}/`, createdAt: now, updatedAt: now});
   }
 
   const match = pathname.match(/^\/api\/projects\/([^/]+)(?:\/([^/]+))?$/);
@@ -495,6 +503,9 @@ const handleApi = async (req, res, url) => {
   }
 
   if (action === '' && req.method === 'GET') {
+    if (!existing) {
+      return sendJson(res, 404, {error: 'Project not found'});
+    }
     return sendJson(res, 200, {
       id: existing.id,
       name: existing.name,
@@ -521,6 +532,28 @@ const handleApi = async (req, res, url) => {
     });
     if (layoutChanged) writeLayout(positions);
     return sendJson(res, 200, {ok: true, id});
+  }
+
+  if (action === '' && (req.method === 'PUT' || req.method === 'PATCH')) {
+    if (!existing) {
+      return sendJson(res, 404, {error: 'Project not found'});
+    }
+    const body = await readJsonBody(req);
+    const name = String((body && body.name) || '').trim();
+    if (!name) {
+      return sendJson(res, 400, {error: '项目名称不能为空'});
+    }
+    if (name.length > 100) {
+      return sendJson(res, 400, {error: '项目名称不能超过 100 个字符'});
+    }
+    const updated = {...existing, name, updatedAt: Date.now()};
+    writeProject(id, updated);
+    return sendJson(res, 200, {
+      ok: true,
+      id,
+      name: updated.name,
+      updatedAt: updated.updatedAt
+    });
   }
 
   if (action === 'file' && req.method === 'PUT') {
@@ -648,7 +681,7 @@ const handleProjectRequest = (req, res, url, pathname) => {
 
 const server = http.createServer(async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET,HEAD,POST,PUT,DELETE,OPTIONS');
+  res.setHeader('Access-Control-Allow-Methods', 'GET,HEAD,POST,PUT,PATCH,DELETE,OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', '*');
   res.setHeader('Access-Control-Allow-Private-Network', 'true');
   res.setHeader('Access-Control-Max-Age', '86400');

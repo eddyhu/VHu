@@ -177,6 +177,41 @@
       position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
       color: #8f9bb5; pointer-events: none;
     }
+    .project-actions {
+      display: flex; align-items: center; gap: 6px;
+      flex: 0 0 auto;
+    }
+    .project-btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      height: 32px; padding: 0 11px;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,.1);
+      background: rgba(255,255,255,.05);
+      color: #cfd6e6; font-size: 12px; font-weight: 500;
+      cursor: pointer; white-space: nowrap;
+      transition: background .16s ease, border-color .16s ease, color .16s ease;
+    }
+    .project-btn:hover:not(:disabled) {
+      background: rgba(255,255,255,.1); color: #fff;
+    }
+    .project-btn:disabled { opacity: .38; cursor: default; }
+    .project-btn svg { flex: 0 0 auto; display: block; }
+    .project-btn.icon-only { width: 32px; padding: 0; }
+    .project-btn.primary {
+      border-color: rgba(91,157,255,.38);
+      background: rgba(47,125,246,.18);
+      color: #d9e7ff;
+    }
+    .project-btn.primary:hover:not(:disabled) {
+      background: rgba(47,125,246,.32);
+      border-color: rgba(91,157,255,.68);
+      color: #fff;
+    }
+    .project-btn.danger:hover:not(:disabled) {
+      background: rgba(217,67,67,.2);
+      border-color: rgba(240,106,106,.55);
+      color: #ffb3b3;
+    }
     .topbar-space { flex: 1; }
     .topbar-search {
       position: relative; flex: 0 0 auto;
@@ -312,7 +347,23 @@
     }
     .modal-card h3 { margin: 0 0 8px; font-size: 17px; font-weight: 600; color: #f2f5fb; }
     .modal-card p { margin: 0; font-size: 13px; line-height: 1.75; color: #9aa5bb; word-break: break-word; }
+    .modal-input {
+      width: 100%; height: 40px; margin-top: 16px; padding: 0 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.06);
+      color: #f2f5fb; font-size: 13px;
+      outline: none;
+      transition: border-color .16s ease, background .16s ease;
+    }
+    .modal-input::placeholder { color: #6f7a92; }
+    .modal-input:focus {
+      border-color: rgba(91,157,255,.78);
+      background: rgba(255,255,255,.09);
+    }
+    .modal-input:disabled { opacity: .65; }
     .modal-error { margin-top: 12px; font-size: 12px; line-height: 1.6; color: #ff8a8a; }
+    .modal-hint { margin-top: 10px; font-size: 12px; line-height: 1.6; color: #f0b35a; }
     .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 22px; }
     .btn {
       height: 34px; padding: 0 16px;
@@ -329,20 +380,29 @@
     .btn-secondary:hover:not(:disabled) { background: rgba(255,255,255,.1); color: #fff; }
     .btn-danger { background: #d94343; color: #fff; }
     .btn-danger:hover:not(:disabled) { background: #e55454; }
+    .btn-primary { background: #2f7df6; color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: #3d8bff; }
     .toast {
       position: fixed; top: 70px; left: 50%; transform: translateX(-50%);
       padding: 9px 16px; border-radius: 8px;
-      background: rgba(165,42,42,.96); color: #fff;
+      background: rgba(31,41,55,.96); color: #f1f5f9;
+      border: 1px solid rgba(255,255,255,.12);
       font-size: 12px; white-space: nowrap;
       box-shadow: 0 8px 24px rgba(0,0,0,.38);
       z-index: 120;
     }
+    .toast.error {
+      background: rgba(165,42,42,.96); color: #fff;
+      border-color: transparent;
+    }
     .hidden { display: none !important; }
     @media (max-width: 720px) {
-      .topbar { gap: 10px; padding: 0 12px; }
+      .topbar { gap: 8px; padding: 0 12px; }
       .brand-divider, .topbar-title, .topbar-stats, .hint { display: none; }
-      .project-switcher { width: 168px; }
-      .topbar-search input { width: 130px; }
+      .project-switcher { width: 150px; }
+      .project-btn { width: 32px; padding: 0; }
+      .project-btn-label { display: none; }
+      .topbar-search input { width: 110px; }
     }
   </style>
 </head>
@@ -361,6 +421,18 @@
       <svg class="project-switcher-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
       <select id="project-select" aria-label="切换项目"></select>
       <svg class="project-switcher-arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+    </div>
+    <div class="project-actions">
+      <button id="project-add" class="project-btn primary" type="button" title="新建项目" aria-label="新建项目">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+        <span class="project-btn-label">新建项目</span>
+      </button>
+      <button id="project-rename" class="project-btn icon-only" type="button" title="重命名当前项目" aria-label="重命名当前项目">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"></path></svg>
+      </button>
+      <button id="project-delete" class="project-btn icon-only danger" type="button" title="删除当前项目" aria-label="删除当前项目">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>
+      </button>
     </div>
     <span class="topbar-space"></span>
     <div class="topbar-search">
@@ -381,10 +453,24 @@
       </div>
       <h3 id="delete-modal-title">删除项目？</h3>
       <p id="delete-modal-message"></p>
+      <div id="delete-countdown-hint" class="modal-hint"></div>
       <div id="delete-modal-error" class="modal-error hidden"></div>
       <div class="modal-actions">
         <button id="delete-cancel" class="btn btn-secondary" type="button">取消</button>
-        <button id="delete-confirm" class="btn btn-danger" type="button">删除项目</button>
+        <button id="delete-confirm" class="btn btn-danger" type="button" disabled>确认删除</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="name-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="name-modal-title">
+    <div class="modal-card">
+      <h3 id="name-modal-title">新建项目</h3>
+      <p id="name-modal-desc"></p>
+      <input id="name-modal-input" class="modal-input" type="text" maxlength="100" autocomplete="off" spellcheck="false" placeholder="请输入项目名称" />
+      <div id="name-modal-error" class="modal-error hidden"></div>
+      <div class="modal-actions">
+        <button id="name-cancel" class="btn btn-secondary" type="button">取消</button>
+        <button id="name-confirm" class="btn btn-primary" type="button">创建项目</button>
       </div>
     </div>
   </div>
@@ -425,11 +511,22 @@
       var hintEl = document.getElementById('hint');
       var editToggle = document.getElementById('edit-toggle');
       var projectSelect = document.getElementById('project-select');
+      var projectAdd = document.getElementById('project-add');
+      var projectRename = document.getElementById('project-rename');
+      var projectDelete = document.getElementById('project-delete');
       var deleteModal = document.getElementById('delete-modal');
       var deleteModalMessage = document.getElementById('delete-modal-message');
+      var deleteCountdownHint = document.getElementById('delete-countdown-hint');
       var deleteModalError = document.getElementById('delete-modal-error');
       var deleteCancel = document.getElementById('delete-cancel');
       var deleteConfirm = document.getElementById('delete-confirm');
+      var nameModal = document.getElementById('name-modal');
+      var nameModalTitle = document.getElementById('name-modal-title');
+      var nameModalDesc = document.getElementById('name-modal-desc');
+      var nameModalInput = document.getElementById('name-modal-input');
+      var nameModalError = document.getElementById('name-modal-error');
+      var nameCancel = document.getElementById('name-cancel');
+      var nameConfirm = document.getElementById('name-confirm');
       var toastEl = document.getElementById('toast');
 
       var GAP_X = 140;
@@ -447,13 +544,39 @@
         visibleItems: [],
         editing: false,
         pendingDelete: null,
-        deleting: false
+        deleting: false,
+        deleteCountdown: 0,
+        nameDialog: null,
+        savingName: false
       };
       var toastTimer = null;
+      var deleteCountdownTimer = null;
       var layoutSaveQueue = Promise.resolve();
 
       function clamp(value, min, max) {
         return Math.max(min, Math.min(max, value));
+      }
+
+      function getProjectById(id) {
+        if (!id) return null;
+        for (var i = 0; i < projects.length; i++) {
+          if (projects[i].id === id) return projects[i];
+        }
+        return null;
+      }
+
+      function sortProjects() {
+        projects.sort(function (a, b) {
+          return (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0);
+        });
+      }
+
+      function updateProjectControls() {
+        var hasProject = !!getProjectById(state.projectId);
+        var busy = !!(state.deleting || state.savingName);
+        if (projectAdd) projectAdd.disabled = busy;
+        if (projectRename) projectRename.disabled = busy || !hasProject;
+        if (projectDelete) projectDelete.disabled = busy || !hasProject;
       }
 
       function getImageFallback(projectId, frameId) {
@@ -545,6 +668,7 @@
           placeholder.textContent = '暂无项目';
           projectSelect.appendChild(placeholder);
           projectSelect.disabled = true;
+          updateProjectControls();
           return;
         }
         projectSelect.disabled = false;
@@ -556,6 +680,7 @@
           projectSelect.appendChild(option);
         });
         projectSelect.value = state.projectId;
+        updateProjectControls();
       }
 
       function updateProjectContext() {
@@ -777,8 +902,8 @@
         }
         empty.classList.remove('hidden');
         if (!projects.length) {
-          emptyTitle.textContent = '还没有上传过设计稿';
-          emptyDesc.innerHTML = '在 MasterGo 中运行 <strong>微加设计中心</strong> 插件，选择 Frame 后上传，画板会自动平铺显示在这里。双击画板即可查看详细标注。';
+          emptyTitle.textContent = '还没有项目';
+          emptyDesc.innerHTML = '点击顶部 <strong>新建项目</strong> 创建项目，或在 MasterGo 中运行 <strong>微加设计中心</strong> 插件，选择 Frame 后上传画板。';
         } else if (state.totalFrames === 0) {
           emptyTitle.textContent = '该项目还没有画板';
           emptyDesc.textContent = '在 MasterGo 插件中选择该目标项目并上传画板后，即可在这里查看。';
@@ -873,8 +998,9 @@
         }
       }
 
-      function showToast(message) {
+      function showToast(message, isError) {
         toastEl.textContent = message;
+        toastEl.classList.toggle('error', !!isError);
         toastEl.classList.remove('hidden');
         if (toastTimer) clearTimeout(toastTimer);
         toastTimer = setTimeout(function () {
@@ -919,7 +1045,7 @@
             });
           })
           .catch(function () {
-            showToast('画板位置保存失败，请检查网络后重试');
+            showToast('画板位置保存失败，请检查网络后重试', true);
           });
       }
 
@@ -942,8 +1068,29 @@
         saveLayout();
       }
 
+      function clearDeleteCountdown() {
+        if (deleteCountdownTimer) {
+          clearInterval(deleteCountdownTimer);
+          deleteCountdownTimer = null;
+        }
+        state.deleteCountdown = 0;
+      }
+
+      function updateDeleteCountdownUI() {
+        if (state.deleteCountdown > 0) {
+          deleteConfirm.disabled = true;
+          deleteConfirm.textContent = '确认删除 (' + state.deleteCountdown + 's)';
+          deleteCountdownHint.textContent = '为防止误删，请等待 ' + state.deleteCountdown + ' 秒后再确认删除。';
+        } else {
+          deleteConfirm.disabled = false;
+          deleteConfirm.textContent = '确认删除';
+          deleteCountdownHint.textContent = '已等待 5 秒，现在可以确认删除；此操作无法撤销。';
+        }
+      }
+
       function openDeleteModal(item) {
         if (state.deleting) return;
+        clearDeleteCountdown();
         var count = 0;
         allFrames.forEach(function (frame) {
           if (frame.projectId === item.projectId) count += 1;
@@ -951,36 +1098,52 @@
         state.pendingDelete = {
           projectId: item.projectId,
           projectName: item.projectName,
-          frameCount: count
+          frameCount: count,
+          ready: false
         };
         deleteModalMessage.textContent = '确定要删除项目「' + item.projectName + '」吗？该项目的 ' +
           count + ' 个画板将一并删除，删除后无法恢复。';
         deleteModalError.textContent = '';
         deleteModalError.classList.add('hidden');
-        deleteConfirm.disabled = false;
         deleteCancel.disabled = false;
-        deleteConfirm.textContent = '删除项目';
+        state.deleteCountdown = 5;
+        updateDeleteCountdownUI();
         deleteModal.classList.remove('hidden');
         deleteCancel.focus();
+        deleteCountdownTimer = setInterval(function () {
+          state.deleteCountdown = Math.max(0, state.deleteCountdown - 1);
+          if (state.deleteCountdown <= 0) {
+            clearInterval(deleteCountdownTimer);
+            deleteCountdownTimer = null;
+            if (state.pendingDelete) state.pendingDelete.ready = true;
+          }
+          if (state.pendingDelete) updateDeleteCountdownUI();
+        }, 1000);
       }
 
       function closeDeleteModal() {
         if (state.deleting) return;
+        clearDeleteCountdown();
         deleteModal.classList.add('hidden');
         state.pendingDelete = null;
+        updateProjectControls();
       }
 
       function performDelete() {
         var pending = state.pendingDelete;
-        if (!pending || state.deleting) return;
+        if (!pending || state.deleting || !pending.ready || state.deleteCountdown > 0) return;
+        clearDeleteCountdown();
         state.deleting = true;
+        updateProjectControls();
         deleteConfirm.disabled = true;
         deleteCancel.disabled = true;
         deleteConfirm.textContent = '删除中…';
         deleteModalError.textContent = '';
         deleteModalError.classList.add('hidden');
         var projectId = pending.projectId;
-        fetch('/api/projects/' + encodeURIComponent(projectId), {method: 'DELETE'})
+        layoutSaveQueue.catch(function () {}).then(function () {
+          return fetch('/api/projects/' + encodeURIComponent(projectId), {method: 'DELETE'});
+        })
           .then(function (res) {
             return res.json().catch(function () { return {}; }).then(function (data) {
               if (!res.ok) throw new Error(data.error || '删除项目失败，请稍后重试');
@@ -995,28 +1158,198 @@
               if (key.indexOf(projectId + '::') === 0) delete state.positions[key];
             });
             allFrames = buildFrames().frames;
-            if (!projects.some(function (project) { return project.id === projectId; })) {
+            if (state.projectId === projectId || !getProjectById(state.projectId)) {
               state.projectId = pickDefaultProjectId();
             }
+            state.deleting = false;
+            state.query = '';
+            searchInput.value = '';
+            deleteCancel.disabled = false;
+            deleteConfirm.disabled = false;
+            deleteConfirm.textContent = '确认删除';
+            deleteModal.classList.add('hidden');
             updateProjectContext();
             renderProjectSwitcher();
             updateProjectUrl();
-            state.deleting = false;
-            state.pendingDelete = null;
-            deleteConfirm.disabled = false;
-            deleteCancel.disabled = false;
-            deleteConfirm.textContent = '删除项目';
-            deleteModal.classList.add('hidden');
+            updateProjectControls();
             showToast('项目「' + pending.projectName + '」已删除');
             render(true);
           })
           .catch(function (err) {
             state.deleting = false;
-            deleteConfirm.disabled = false;
+            if (state.pendingDelete) state.pendingDelete.ready = true;
             deleteCancel.disabled = false;
-            deleteConfirm.textContent = '删除项目';
-            deleteModalError.textContent = err.message || '删除项目失败，请稍后重试';
+            deleteConfirm.disabled = false;
+            deleteConfirm.textContent = '确认删除';
+            deleteModalError.textContent = (err && err.message === 'Failed to fetch')
+              ? '网络异常，请检查连接后重试'
+              : (err && err.message) || '删除项目失败，请稍后重试';
             deleteModalError.classList.remove('hidden');
+            updateProjectControls();
+          });
+      }
+
+      function showNameError(message) {
+        nameModalError.textContent = message;
+        nameModalError.classList.remove('hidden');
+      }
+
+      function openNameModal(mode, project) {
+        if (state.deleting || state.savingName) return;
+        if (mode === 'rename' && !project) return;
+        state.nameDialog = {
+          mode: mode,
+          projectId: project ? project.id : ''
+        };
+        if (mode === 'rename') {
+          nameModalTitle.textContent = '重命名项目';
+          nameModalDesc.textContent = '修改项目「' + (project.name || '未命名项目') + '」的名称，画板和标注数据不会受影响。';
+          nameModalInput.placeholder = '请输入新的项目名称';
+          nameModalInput.value = project.name || '';
+          nameConfirm.textContent = '保存';
+        } else {
+          nameModalTitle.textContent = '新建项目';
+          nameModalDesc.textContent = '创建后可在 MasterGo 插件的上传设置中选择该项目，上传的画板会归入此项目。';
+          nameModalInput.placeholder = '请输入项目名称';
+          nameModalInput.value = '';
+          nameConfirm.textContent = '创建项目';
+        }
+        nameModalInput.disabled = false;
+        nameModalError.textContent = '';
+        nameModalError.classList.add('hidden');
+        nameCancel.disabled = false;
+        nameConfirm.disabled = false;
+        nameModal.classList.remove('hidden');
+        setTimeout(function () {
+          nameModalInput.focus();
+          if (mode === 'rename') nameModalInput.select();
+        }, 0);
+      }
+
+      function closeNameModal() {
+        if (state.savingName) return;
+        nameModal.classList.add('hidden');
+        state.nameDialog = null;
+        updateProjectControls();
+      }
+
+      function submitNameModal() {
+        if (state.savingName || !state.nameDialog) return;
+        var dialog = state.nameDialog;
+        var name = nameModalInput.value.trim();
+        if (!name) {
+          showNameError('项目名称不能为空');
+          nameModalInput.focus();
+          return;
+        }
+        if (name.length > 100) {
+          showNameError('项目名称不能超过 100 个字符');
+          nameModalInput.focus();
+          return;
+        }
+        if (dialog.mode === 'rename') {
+          var currentProject = getProjectById(dialog.projectId);
+          if (!currentProject) {
+            closeNameModal();
+            return;
+          }
+          if (name === (currentProject.name || '')) {
+            closeNameModal();
+            return;
+          }
+        }
+        state.savingName = true;
+        updateProjectControls();
+        nameModalInput.disabled = true;
+        nameCancel.disabled = true;
+        nameConfirm.disabled = true;
+        nameConfirm.textContent = dialog.mode === 'rename' ? '保存中…' : '创建中…';
+        nameModalError.textContent = '';
+        nameModalError.classList.add('hidden');
+
+        var request;
+        if (dialog.mode === 'rename') {
+          request = fetch('/api/projects/' + encodeURIComponent(dialog.projectId), {
+            method: 'PUT',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({name: name})
+          });
+        } else {
+          request = fetch('/api/projects', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({name: name})
+          });
+        }
+
+        request
+          .then(function (res) {
+            return res.json().catch(function () { return {}; }).then(function (data) {
+              if (!res.ok) {
+                throw new Error(data.error || (dialog.mode === 'rename'
+                  ? '重命名项目失败，请稍后重试'
+                  : '创建项目失败，请稍后重试'));
+              }
+              return data;
+            });
+          })
+          .then(function (data) {
+            state.savingName = false;
+            nameModalInput.disabled = false;
+            nameCancel.disabled = false;
+            nameConfirm.disabled = false;
+            if (dialog.mode === 'rename') {
+              var project = getProjectById(dialog.projectId);
+              if (project) {
+                project.name = (data && data.name) || name;
+                project.updatedAt = (data && data.updatedAt) || Date.now();
+                allFrames.forEach(function (frame) {
+                  if (frame.projectId === project.id) frame.projectName = project.name;
+                });
+                sortProjects();
+                renderProjectSwitcher();
+                render(false);
+                showToast('项目已重命名为「' + project.name + '」');
+              }
+            } else {
+              var now = Date.now();
+              var newProject = {
+                id: data.id,
+                name: (data && data.name) || name,
+                createdAt: (data && data.createdAt) || now,
+                updatedAt: (data && data.updatedAt) || now,
+                frameCount: 0,
+                pages: []
+              };
+              projects.push(newProject);
+              sortProjects();
+              state.projectId = newProject.id;
+              state.query = '';
+              searchInput.value = '';
+              updateProjectContext();
+              renderProjectSwitcher();
+              updateProjectUrl();
+              render(true);
+              showToast('项目「' + newProject.name + '」已创建');
+            }
+            nameModal.classList.add('hidden');
+            state.nameDialog = null;
+            updateProjectControls();
+          })
+          .catch(function (err) {
+            state.savingName = false;
+            if (state.nameDialog) {
+              nameModalInput.disabled = false;
+              nameCancel.disabled = false;
+              nameConfirm.disabled = false;
+              nameConfirm.textContent = state.nameDialog.mode === 'rename' ? '保存' : '创建项目';
+              var message = (err && err.message) || '操作失败，请稍后重试';
+              if (message === 'Failed to fetch') message = '网络异常，请检查连接后重试';
+              showNameError(message);
+              nameModalInput.focus();
+              if (state.nameDialog.mode === 'rename') nameModalInput.select();
+            }
+            updateProjectControls();
           });
       }
 
@@ -1038,6 +1371,40 @@
       deleteConfirm.addEventListener('click', performDelete);
       deleteModal.addEventListener('mousedown', function (e) {
         if (e.target === deleteModal) closeDeleteModal();
+      });
+
+      projectAdd.addEventListener('click', function () {
+        openNameModal('create');
+      });
+      projectRename.addEventListener('click', function () {
+        var project = getProjectById(state.projectId);
+        if (project) openNameModal('rename', project);
+      });
+      projectDelete.addEventListener('click', function () {
+        var project = getProjectById(state.projectId);
+        if (project) {
+          openDeleteModal({
+            projectId: project.id,
+            projectName: project.name || '未命名项目'
+          });
+        }
+      });
+      nameCancel.addEventListener('click', closeNameModal);
+      nameConfirm.addEventListener('click', submitNameModal);
+      nameModal.addEventListener('mousedown', function (e) {
+        if (e.target === nameModal) closeNameModal();
+      });
+      nameModalInput.addEventListener('input', function () {
+        if (!nameModalError.classList.contains('hidden')) {
+          nameModalError.textContent = '';
+          nameModalError.classList.add('hidden');
+        }
+      });
+      nameModalInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
+          e.preventDefault();
+          submitNameModal();
+        }
       });
 
       // --- Pan / zoom interactions ---
@@ -1283,8 +1650,11 @@
       });
 
       window.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape' && !deleteModal.classList.contains('hidden')) {
+        if (e.key !== 'Escape') return;
+        if (!deleteModal.classList.contains('hidden')) {
           closeDeleteModal();
+        } else if (!nameModal.classList.contains('hidden')) {
+          closeNameModal();
         }
       });
 
