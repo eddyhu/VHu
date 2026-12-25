@@ -107,15 +107,11 @@ function canvasWrapper (Canvas) {
       })
     }
     calculateStaringOrigins = e => {
-      // remember the starting origin
-      const canvas = this.canvas.current
-      const { isZoomimg } = this.state
-      if(!isZoomimg) {
-        const { left, top, width, height } = canvas.getBoundingClientRect()
-        this.setState({
-          originX: (e.clientX - left)/width,
-          originY:  (e.clientY - top)/height
-        })
+      // remember the position under the cursor relative to the canvas
+      const { left, top, width, height } = this.canvas.current.getBoundingClientRect()
+      return {
+        originX: (e.clientX - left)/width,
+        originY: (e.clientY - top)/height
       }
     }
     handleKeyboard = () => {
@@ -220,13 +216,21 @@ function canvasWrapper (Canvas) {
       const canvas = this.canvas.current
       canvas.addEventListener('wheel', (e) => {
         e.preventDefault()
-        const { initialWidth, initialHeight, posX, posY, scale, minScale } = this.state
+        const { initialWidth, initialHeight, posX, posY, scale, minScale, isZoomimg, originX: savedOriginX, originY: savedOriginY } = this.state
         const { leftCollapse } = this.props.globalSettings
-        if (e.ctrlKey) {
-          // startZoomimg
-          this.calculateStaringOrigins(e)
-          const { originX, originY } = this.state
-          const currentScale = Math.min(4, Math.max(minScale, scale - e.deltaY * 0.05))
+        // Ctrl + wheel (Windows/Linux, also macOS trackpad pinch) or Cmd + wheel (macOS)
+        if (e.ctrlKey || e.metaKey) {
+          // Keep zooming around the point where the gesture started.
+          const { originX, originY } = isZoomimg
+            ? { originX: savedOriginX, originY: savedOriginY }
+            : this.calculateStaringOrigins(e)
+          // Normalize wheel deltas so both mouse wheels and trackpads zoom smoothly.
+          let deltaY = e.deltaY
+          if (e.deltaMode === 1) deltaY *= 33
+          if (e.deltaMode === 2) deltaY *= 100
+          deltaY = Math.max(-100, Math.min(100, deltaY))
+          const zoomFactor = Math.exp(-deltaY * 0.002)
+          const currentScale = Math.min(4, Math.max(minScale, scale * zoomFactor))
           const currentWidth = currentScale*initialWidth
           const currentHeight = currentScale*initialHeight
           const currentPosX = (e.clientX - (leftCollapse ? 0 : 240)) - currentWidth*originX
@@ -234,6 +238,8 @@ function canvasWrapper (Canvas) {
           // zoom
           this.setState({
             isZoomimg: true,
+            originX,
+            originY,
             scale: currentScale,
             posX: this.limitedPosition(currentPosX, currentScale, 'width'),
             posY: this.limitedPosition(currentPosY, currentScale)

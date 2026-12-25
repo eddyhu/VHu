@@ -2,7 +2,7 @@
   "en": {
     "artboard": "Artboard",
     "tips": "Tips",
-    "zoom": "Pinch or scroll to zoom",
+    "zoom": "Hold Cmd (Ctrl) and scroll, or pinch to zoom",
     "drag": "Press space or middle key of mouse to drag",
     "zoom step": "Press Cmd +/- (Ctrl +/-) to zoom",
     "percentage": "Press Option (Alt) to see percenatge, press Cmd (Ctrl) to see percenatge based on root frame",
@@ -13,7 +13,7 @@
   "zh": {
     "artboard": "画板",
     "tips": "小提示",
-    "zoom": "两指捏放或滚动鼠标滚轮进行缩放",
+    "zoom": "按住 Cmd（Ctrl）滚动鼠标滚轮，或两指捏放进行缩放",
     "drag": "按住鼠标中键或空格键可以拖拽画布",
     "zoom step": "按 Cmd +/-（Ctrl +/-）放大缩小",
     "percentage": "按 Option (Alt) 查看百分比，按 Cmd (Ctrl) 查看基于最外层 Frame 的百分比",
