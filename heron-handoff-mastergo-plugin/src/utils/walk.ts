@@ -7,7 +7,8 @@ import {
   normalizePaints,
   normalizeEffects,
   normalizeVariantProperties,
-  hasStyleId
+  hasStyleId,
+  FIXED_EXPORT_OPTIONS
 } from './helper';
 import {getTextNodeStyle} from './text';
 import {getFillStyle, getTextStyle, getEffectStyle, getGridStyle} from './style';
@@ -154,9 +155,11 @@ const normalizeExportSetting = (rawSetting, node, imagesConvention) => {
   return extendedExportSetting;
 };
 
-const handleExportSettings = (treeNode, node, callback) => {
+const handleExportSettings = (treeNode, node, callback, imagesConvention?) => {
   if (node.exportSettings) {
-    treeNode.exportSettings = node.exportSettings.map(setting => normalizeExportSetting(setting, node, undefined));
+    treeNode.exportSettings = node.exportSettings.map(setting =>
+      normalizeExportSetting(setting, node, imagesConvention)
+    );
     // store all exports
     if (node.exportSettings.length) {
       callback && callback(node.exportSettings);
@@ -344,7 +347,9 @@ const handleSpecialNode = (treeNode, node, type, convention) => {
 
 // walk file to get file data
 export const walkDocument = (document, selectedFrameKeys, globalData) => {
-  const {includeComponents, convention, overrideRepeatedImages, imagesConvention} = globalData;
+  const {includeComponents} = globalData;
+  // Naming style, slice naming and duplicate-slice behavior are fixed.
+  const {convention, imagesConvention, overrideRepeatedImages} = FIXED_EXPORT_OPTIONS;
   const fileData: FileData = {
     isFromPlugin: true,
     name: document.name,
@@ -386,7 +391,7 @@ export const walkDocument = (document, selectedFrameKeys, globalData) => {
           }
         });
       }
-    });
+    }, imagesConvention);
 
     if (node.children) {
       treeNode.children = node.children

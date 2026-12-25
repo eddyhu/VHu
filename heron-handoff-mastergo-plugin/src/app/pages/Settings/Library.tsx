@@ -2,7 +2,6 @@ import React from 'react';
 import {withGlobalContextConsumer, withTranslation} from '@app/context';
 import {changeSettingsAndNotifyBackground} from '@utils/helper';
 import Checkbox from '@components/Checkbox';
-import {NAMING_CONVENTION, CONVENTION_LIBRARY_EXAMPLES} from '@app/constants';
 
 const Library = ({globalData, changeGlobalData, t}) => {
   const handleChange = e => {
@@ -14,17 +13,6 @@ const Library = ({globalData, changeGlobalData, t}) => {
   return (
     <div className="settings-block">
       <div className="section-title type type--pos-medium-bold">{t('style and components')}</div>
-      <div className="form-item">
-        <label className="label">{t('naming convention')}</label>
-        <select name="convention" className="select" value={globalData.convention} onChange={handleChange}>
-          {NAMING_CONVENTION.map((convention, index) => (
-            <option value={index} key={index}>
-              {t(convention)}
-              {CONVENTION_LIBRARY_EXAMPLES[index]}
-            </option>
-          ))}
-        </select>
-      </div>
       <div className="form-item">
         <label className="label">{t('components list')}</label>
         <Checkbox

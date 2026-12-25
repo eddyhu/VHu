@@ -1,5 +1,5 @@
 import {getAllPagedFrames} from '@utils/frames';
-import {sendMessage, unwrapMessage} from '@utils/helper';
+import {sendMessage, unwrapMessage, FIXED_EXPORT_OPTIONS} from '@utils/helper';
 import {exportFrame, exportComponent, exportSlice} from '@utils/export';
 import {walkDocument} from '@utils/walk';
 import {getSelectedArtboards, initial, listenToChange, skipNextSelectionChange} from './background';
@@ -53,7 +53,7 @@ mg.ui.onmessage = async rawMsg => {
       }
     } else if (msg.type === 'ui:start-generating') {
       const {selectedFrameKeys, globalData: gd} = msg;
-      globalData = gd;
+      globalData = {...gd, ...FIXED_EXPORT_OPTIONS};
       const data = walkDocument(mg.document, selectedFrameKeys || [], globalData);
       fileData = data.fileData;
       frameNodes = data.frameNodes;

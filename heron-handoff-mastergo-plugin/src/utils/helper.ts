@@ -1,3 +1,14 @@
+// Export options are fixed for our workflow:
+// - style/component names and slice names always use underscores;
+// - duplicate slice names are never overridden;
+// - WebP is never generated for PNG/JPG exports.
+export const FIXED_EXPORT_OPTIONS = {
+  convention: 1,
+  imagesConvention: 1,
+  overrideRepeatedImages: false,
+  exportWebP: false
+};
+
 // Messages between the plugin main thread (code.js) and the UI (ui.html).
 // MasterGo delivers messages as plain objects (no Figma `pluginMessage` wrapper).
 export const unwrapMessage = (rawMessage: any) => {
@@ -81,20 +92,6 @@ export const getFileMeta = fileName => {
   pieces.pop();
   const name = pieces.join('.');
   return {type, name};
-};
-
-export const handleWebPExportSettings = (exportSettings, exportWebP) => {
-  if (!exportWebP) {
-    return exportSettings;
-  }
-  const newExportSettings = [...exportSettings];
-  exportSettings.map(exportSetting => {
-    if (['PNG', 'JPG'].indexOf(exportSetting.format) > -1) {
-      const {name} = getFileMeta(exportSetting.fileName);
-      newExportSettings.push({...exportSetting, format: 'WEBP', fileName: `${name}.webp`});
-    }
-  });
-  return newExportSettings;
 };
 
 // get source Code

@@ -1,5 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {getFileMeta, handleWebPExportSettings, copySomething} from '@utils/helper';
+import {FIXED_EXPORT_OPTIONS, copySomething} from '@utils/helper';
 import {withGlobalContextConsumer, withTranslation} from '@app/context';
 import {
   DEFAULT_SERVER_URL,
@@ -39,7 +39,6 @@ const GeneratingModal = ({globalData, framesData, messageData, t}) => {
   const totalRef = useRef(0);
   const sentIndexRef = useRef(0);
   const uploadedRef = useRef(0);
-  const exportWebPRef = useRef(!!globalData.exportWebP);
 
   // tell background to start exporting
   useEffect(() => {
@@ -103,17 +102,14 @@ const GeneratingModal = ({globalData, framesData, messageData, t}) => {
   const startUpload = async fileData => {
     try {
       setErrorMessage('');
-      const settings = {...globalData};
+      const settings = {...globalData, ...FIXED_EXPORT_OPTIONS};
       delete settings.view;
       delete settings.imagesConvention;
       delete settings.overrideRepeatedImages;
       delete settings.serverUrl;
       delete settings.uploadProjectId;
 
-      const exportSettings = handleWebPExportSettings(fileData.exportSettings, globalData.exportWebP);
-      const fileDataWithExports = {...fileData, exportSettings};
       const countData = getCountData(fileData);
-      exportWebPRef.current = !!globalData.exportWebP;
       totalRef.current = getTotal(countData, settings.includeComponents);
 
       const serverUrl = normalizeServerUrl(globalData.serverUrl || DEFAULT_SERVER_URL);
@@ -147,7 +143,7 @@ const GeneratingModal = ({globalData, framesData, messageData, t}) => {
       payloadRef.current = {
         // Keep the existing project name when merging.
         name: targetProjectId ? undefined : fileData.name || '未命名项目',
-        fileData: namespaceFileData(fileDataWithExports, prefix),
+        fileData: namespaceFileData(fileData, prefix),
         pagedFrames: namespacePagedFrames(pagedFrames, prefix),
         nestedFrames: namespaceNestedFrames(nestedFrames, prefix),
         settings,
@@ -167,33 +163,6 @@ const GeneratingModal = ({globalData, framesData, messageData, t}) => {
     }
   };
 
-  const exportWebP = (imgData, fileName) => {
-    const {type} = getFileMeta(fileName);
-    if (['png', 'jpg'].indexOf(type) < 0) {
-      return Promise.resolve(null);
-    }
-    return new Promise(resolve => {
-      const blob = new Blob([imgData], {type: `image/${type}`});
-      const imageUrl = URL.createObjectURL(blob);
-      const image = new Image();
-      image.onload = () => {
-        const canvas = document.createElement('canvas');
-        canvas.width = image.width;
-        canvas.height = image.height;
-        canvas.getContext('2d').drawImage(image, 0, 0);
-        canvas.toBlob(webpBlob => {
-          URL.revokeObjectURL(imageUrl);
-          resolve(webpBlob);
-        }, 'image/webp');
-      };
-      image.onerror = () => {
-        URL.revokeObjectURL(imageUrl);
-        resolve(null);
-      };
-      image.src = imageUrl;
-    });
-  };
-
   const uploadImageExport = async message => {
     const {type, fileName, imgData} = message;
     const serverUrl = serverUrlRef.current;
@@ -202,13 +171,6 @@ const GeneratingModal = ({globalData, framesData, messageData, t}) => {
     if (type === 'frame' || type === 'component') {
       await uploadAsset(serverUrl, projectId, namespaceAssetPath(`data/${fileName}`, prefix), imgData);
     } else if (type === 'exportSetting') {
-      if (exportWebPRef.current) {
-        const webpBlob = await exportWebP(imgData, fileName);
-        if (webpBlob) {
-          const {name} = getFileMeta(fileName);
-          await uploadAsset(serverUrl, projectId, namespaceAssetPath(`data/exports/${name}.webp`, prefix), webpBlob);
-        }
-      }
       await uploadAsset(serverUrl, projectId, namespaceAssetPath(`data/exports/${fileName}`, prefix), imgData);
     }
   };

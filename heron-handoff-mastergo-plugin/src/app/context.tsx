@@ -1,6 +1,7 @@
 import React, {createContext, useContext, useState} from 'react';
 import langs from '@lang/index';
 import {DEFAULT_SERVER_URL, DEFAULT_VIEWER_URL} from '@utils/upload';
+import {FIXED_EXPORT_OPTIONS} from '@utils/helper';
 
 export interface IGlobalContext {
   globalData: {
@@ -34,11 +35,11 @@ const defaultGlobalContext: IGlobalContext = {
     resolution: 0,
     unit: 2,
     remBase: 16,
-    convention: 1,
+    convention: FIXED_EXPORT_OPTIONS.convention,
     includeComponents: false,
-    imagesConvention: 1,
-    overrideRepeatedImages: true,
-    exportWebP: false,
+    imagesConvention: FIXED_EXPORT_OPTIONS.imagesConvention,
+    overrideRepeatedImages: FIXED_EXPORT_OPTIONS.overrideRepeatedImages,
+    exportWebP: FIXED_EXPORT_OPTIONS.exportWebP,
     serverUrl: DEFAULT_SERVER_URL,
     viewerUrl: DEFAULT_VIEWER_URL,
     uploadProjectId: ''

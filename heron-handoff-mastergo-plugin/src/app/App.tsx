@@ -8,6 +8,7 @@ import Selector from '@pages/Selector';
 import Settings from '@pages/Settings';
 import Support from '@pages/Support';
 import {getSelectedPagedFrames, optionsToContents} from '@utils/frames';
+import {FIXED_EXPORT_OPTIONS} from '@utils/helper';
 import {
   DEFAULT_SERVER_URL,
   DEFAULT_VIEWER_URL,
@@ -103,6 +104,15 @@ class App extends React.Component<Props> {
           const mergedSettings = {...globalData, ...settings};
           const legacyServerUrls = getLegacyServerUrls();
           let settingsChanged = false;
+
+          // Naming/duplicate/WebP export options are fixed for our workflow;
+          // override any old values persisted by earlier plugin versions.
+          Object.keys(FIXED_EXPORT_OPTIONS).forEach(key => {
+            if (mergedSettings[key] !== FIXED_EXPORT_OPTIONS[key]) {
+              mergedSettings[key] = FIXED_EXPORT_OPTIONS[key];
+              settingsChanged = true;
+            }
+          });
 
           // Upgrade stale upload URLs saved by older builds (e.g. localhost:5001
           // or an intranet HTTP server that the plugin webview cannot reach).
